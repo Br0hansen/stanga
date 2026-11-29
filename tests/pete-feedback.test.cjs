@@ -78,3 +78,26 @@ test('all 24 weeks simulate with independent inputs, stalls and fading on all ap
     assert.ok(afterHardWeek.target>afterHardWeek.program,'An old fast reference must not override recent difficulty');
   }
 });
+test('average pace is set on a wheel: Ferdig keeps the target, a tap outside only saves a change',()=>{
+  const f=fixture();f.run("S.settings.pete.startPaceByKind={row:{speed:107}};petePick('session',1)");
+  f.click('ppws:session:');f.click('ppok');
+  assert.equal(f.state('S.draft.pete.split'),'');
+  f.click('ppws:session:');f.click('ppok:set');
+  assert.equal(f.state('S.draft.pete.split'),'1:47');
+  f.click('ppws:session:');f.run('ui.whl.v=105');f.click('ppok');
+  assert.equal(f.state('S.draft.pete.split'),'1:45');
+  assert.equal(f.state('peteResultSec(pbSession(1,"row"),S.draft.pete)'),105);
+  assert.match(f.run("pbBox('session',S.draft.pete)"),/data-a="ppws:session:"[^>]*>1:45</);
+});
+test('drag paces and total time use the wheel with the right start and range',()=>{
+  const f=fixture();f.run("S.settings.pete.startPaceByKind={row:{speed:107}};petePick('session',1)");
+  f.click('pp:resultmode:session:reps');
+  f.click('ppws:session:2');f.run('ui.whl.v=106');f.click('ppok');
+  assert.equal(f.state('S.draft.pete.paces[2]'),'1:46');
+  const g=fixture();g.run("S.settings.pete.startPaceByKind={row:{steady:126}};petePick('session',0)");
+  g.click('pp:unit:session:drag');g.click('ppws:session:');
+  assert.equal(g.state('ppWhlSpec("pace").cols[0].vals.at(-1)'),99);
+  g.click('ppok:set');
+  assert.equal(g.state('S.draft.pete.split'),'21:00');   // 5000 m på 2:06 per 500 m
+  assert.equal(g.state('peteResultSec(pbSession(0,"row"),S.draft.pete)'),126);
+});

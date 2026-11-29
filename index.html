@@ -971,6 +971,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .whl-l small{display:block;font-size:12px;font-weight:400}
 .whl-btn{appearance:none;min-width:104px;border:1px solid var(--line);background:var(--iron);color:var(--chalk);border-radius:3px;font:700 20px/1 var(--face);font-stretch:80%;font-variant-numeric:tabular-nums;padding:12px;cursor:pointer;flex:none}
 .whl-btn:active{border-color:var(--accent)}
+.whl-btn.empty{color:var(--chalk-2);font-weight:500}
 .whl-back{position:fixed;inset:0;z-index:36;background:rgba(0,0,0,.55);touch-action:none}
 .whl-sheet{position:fixed;left:0;right:0;bottom:0;z-index:37;touch-action:none;max-width:560px;margin:0 auto;background:var(--sheet,var(--paper));color:var(--ink);border-radius:12px 12px 0 0;
   padding:14px 16px max(18px,env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px -10px rgba(0,0,0,.7)}
@@ -1140,7 +1141,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 127;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 128;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -6053,8 +6054,7 @@ function peteBox(ctx, picked){
     ${picked ? `${dragMeters(ss) ? `<div class="seg pp-unit" role="group" aria-label="Hva skriver du inn?">
         <button data-a="pp:unit:${ctx}:split" aria-pressed="${unit === 'split'}">Snittfart</button>
         <button data-a="pp:unit:${ctx}:drag" aria-pressed="${unit === 'drag'}">${dragLabel(ss)}</button></div>` : ''}
-      <div class="field"><label for="ppSplit-${ctx}">${unit === 'drag' ? (ss.d.length === 1 ? 'Total tid i dag' : 'Snittid per drag i dag') : 'Snittfart i dag'}<small class="muted">${unit === 'drag' ? 'minutter:sekunder' : (ss.bike ? 'per 1000 m' : 'per 500 m')}, f.eks. ${example}</small></label>
-      <span class="inp"><input id="ppSplit-${ctx}" data-ppsplit="${ctx}" type="text" inputmode="decimal" value="${esc(picked.split || '')}"></span></div>`
+      ${ppPaceBtn(ctx, null, unit === 'drag' ? (ss.d.length === 1 ? 'Total tid i dag' : 'Snittid per drag i dag') : 'Snittfart i dag', unit === 'drag' ? 'minutter og sekunder' : (ss.bike ? 'per 1000 m' : 'per 500 m'), picked.split, example)}`
       : `<button class="btn ghost" data-a="pp:pick:${ctx}">Velg denne økta</button>`}
   </section>`;
 }
@@ -7736,13 +7736,37 @@ function whlSpec(bi, k){
 const ppWhlStart = m => { const set = S.settings.pete, r = peteRef(m);
   return set.ref[m] || (r.split ? Math.round(refTime(r.split, m)) : m === 'bike' ? 400 : 440); };
 const ppWhlSec = m => ui.whl && ui.whl.bi === 'pp' && ui.whl.k === m && ui.whl.v != null ? ui.whl.v : ppWhlStart(m);
+/* Snittfart i Pete Plan stilles på samme hjul, så du slipper kolon på tallastaturet (der finnes bare komma).
+   k 'pace': ctx er 'session' eller 'free', i er draget (null = snittet eller tiden for hele økta).
+   Hjulet starter på det du har skrevet, ellers på målet. «Ferdig» lagrer det som står; trykk utenfor lagrer bare endringer. */
+const ppPick = ctx => ctx === 'session' ? S.draft && S.draft.pete : ui.freePete;
+function ppPaceStart(w){
+  const pk = ppPick(w.ctx); if (!pk) return 120;
+  const cur = parseSplit(w.i == null ? pk.split : (pk.paces || [])[w.i]); if (cur) return cur;
+  const ss = peteSession(pk.idx, pk.ver, pk.mach), t = peteTarget(ss, pk.mach), f = ss.bike ? 2 : 1;
+  if (w.i == null && pk.unit === 'drag' && dragMeters(ss)) return Math.round(dragTime(ss, t.sec) || 480);
+  return Math.round(t.sec ? t.sec * f : 120 * f);
+}
+const ppPaceDrag = w => { const pk = ppPick(w.ctx); return w.i == null && pk && pk.unit === 'drag' && !!dragMeters(peteSession(pk.idx, pk.ver, pk.mach)); };
+const ppPaceSec = () => ui.whl.v != null ? ui.whl.v : ppPaceStart(ui.whl);
+// Knappen som åpner hjulet. Står det ingenting, vises målet i grått.
+function ppPaceBtn(ctx, i, label, hint, val, ph){
+  const t = parseSplit(val) ? splitTxt(parseSplit(val)) : '';
+  return `<div class="field"><span class="whl-l">${label}${hint ? `<small class="muted">${hint}</small>` : ''}</span>
+    <button class="whl-btn${t ? '' : ' empty'}" id="ppw-${ctx}-${i == null ? 's' : i}" data-a="ppws:${ctx}:${i == null ? '' : i}" aria-label="${esc(label)}: ${t || 'ikke satt'}. Trykk for å velge">${t || esc(ph || '–:––')}</button></div>`;
+}
 function ppWhlSpec(m){
-  return {lbl: PETE_REF[m], time: true, cols: [{vals: ckRange(4, 15), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}],
+  if (m === 'pace') { const drag = ppPaceDrag(ui.whl);
+    return {lbl: drag ? 'Tid' : 'Snittfart', head: drag ? 'Tid' : 'Snittfart', time: true,
+      cols: [{vals: ckRange(drag ? 0 : 1, drag ? 99 : 9), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}],
+      get: () => { const t = Math.round(ppPaceSec()); return [Math.floor(t / 60), t % 60]; },
+      set: v => { ui.whl.v = v[0] * 60 + v[1]; }, txt: () => splitTxt(ppPaceSec())}; }
+  return {lbl: PETE_REF[m], head: 'Testet tid', time: true, txt: () => splitTxt(ppWhlSec(m)), cols: [{vals: ckRange(4, 15), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}],
     get: () => { const t = Math.round(ppWhlSec(m)); return [Math.floor(t / 60), t % 60]; },
     set: v => { ui.whl.v = v[0] * 60 + v[1]; }};
 }
 function whlTxt(bi, k){
-  if (bi === 'pp') return splitTxt(ppWhlSec(k));
+  if (bi === 'pp') return ppWhlSpec(k).txt();
   const sp = whlSpec(bi, k), v = sp.get();
   if (!sp.time) return String(v[0]) + (k === 'rep' ? ' ×' : '');
   const sec = v[0] * 60 + v[1];
@@ -7752,10 +7776,10 @@ const whlBtn = (bi, k, hint) => { const sp = whlSpec(bi, k), t = whlTxt(bi, k);
   return `<div class="field"><span class="whl-l">${sp.lbl}${hint ? `<small class="muted">${hint}</small>` : ''}</span>
     <button class="whl-btn" data-a="ck:whl:${bi}:${k}" aria-label="${sp.lbl}: ${t}. Trykk for å endre">${t}</button></div>`; };
 function whlHTML(){
-  const {bi, k} = ui.whl, sp = whlSpec(bi, k), ok = bi === 'pp' ? 'ppok' : 'ck:whlok';
+  const {bi, k} = ui.whl, sp = whlSpec(bi, k), ok = bi === 'pp' ? 'ppok' : 'ck:whlok', done = bi === 'pp' && k === 'pace' ? 'ppok:set' : ok;
   return `<div class="whl-back" data-a="${ok}"></div>
   <div class="whl-sheet" role="dialog" aria-label="${sp.lbl}">
-    <div class="whl-head"><span class="lbl">${bi === 'pp' ? 'Testet tid' : sp.lbl}</span><b id="whlVal">${whlTxt(bi, k)}</b><button class="link" data-a="${ok}">Ferdig</button></div>
+    <div class="whl-head"><span class="lbl">${sp.head || sp.lbl}</span><b id="whlVal">${whlTxt(bi, k)}</b><button class="link" data-a="${done}">Ferdig</button></div>
     <div class="whl">${sp.cols.map((c, ci) => `<div class="whl-c"><div class="whl-col" data-ci="${ci}" tabindex="0" role="listbox" aria-label="${c.unit}">
       <div class="whl-list">${c.vals.map(v => `<div class="whl-it" role="option">${c.pad ? String(v).padStart(2, '0') : v}</div>`).join('')}</div>
       </div><span class="whl-u">${c.unit}</span></div>`).join('')}<i class="whl-band" aria-hidden="true"></i></div>
@@ -9532,8 +9556,18 @@ document.addEventListener('click', ev => {
     }
     // Testet tid i Pete Plan: hjulet åpnes, og tiden lagres når det lukkes
     case 'ppw': ui.whl = {bi:'pp', k:r[0], v:null, at: ui.tab + '/' + ui.detail}; render(); break;
+    case 'ppws': ui.whl = {bi:'pp', k:'pace', ctx:r[0], i: r[1] === '' || r[1] == null ? null : +r[1], v:null, at: ui.tab + '/' + ui.detail}; render(); break;
     case 'ppok': {
       const w = ui.whl; ui.whl = null;
+      if (w && w.bi === 'pp' && w.k === 'pace') {
+        // «Ferdig» lagrer det hjulet viser, også når det er målet. Trykk utenfor lagrer bare en endring.
+        const pk = ppPick(w.ctx), sec = w.v != null ? w.v : r[0] === 'set' ? ppPaceStart(w) : null;
+        if (pk && sec > 0) {
+          if (w.i == null) pk.split = splitTxt(sec); else (pk.paces = pk.paces || [])[w.i] = splitTxt(sec);
+          if (w.ctx === 'session') save();
+        }
+        render(); { const b = $('#ppw-' + w.ctx + '-' + (w.i == null ? 's' : w.i)); if (b) b.focus(); } break;
+      }
       if (w && w.bi === 'pp' && w.v != null && w.v !== S.settings.pete.ref[w.k]) {
         S.settings.pete.ref[w.k] = w.v; S.settings.pete.refAt = Object.assign({}, S.settings.pete.refAt, {[w.k]: Date.now()}); save();
         toast('Testet tid lagret. Den brukes til nyere økter gir et nytt anslag.');
