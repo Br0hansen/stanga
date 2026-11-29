@@ -988,6 +988,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .whl-it{height:44px;text-align:center;font:600 24px/44px var(--face);font-variant-numeric:tabular-nums;color:var(--ink-2);cursor:pointer;user-select:none;-webkit-user-select:none}
 .whl-it.on{color:var(--ink);font-weight:800}
 .whl-u{font-size:15px;color:var(--ink-2);min-width:44px}
+.whl3{gap:6px}.whl3 .whl-col{width:56px}.whl3 .whl-u{font-size:14px;min-width:0}
 .whl-band{position:absolute;left:0;right:0;top:88px;height:44px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:var(--press);opacity:.5;pointer-events:none;z-index:-1}
 .ck-end .txt{width:100%;box-sizing:border-box;background:var(--iron);border:1px solid var(--line);border-radius:3px;color:var(--chalk);font:500 16px var(--face);padding:11px 12px}
 
@@ -1141,7 +1142,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 128;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 129;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -7744,23 +7745,27 @@ function ppPaceStart(w){
   const pk = ppPick(w.ctx); if (!pk) return 120;
   const cur = parseSplit(w.i == null ? pk.split : (pk.paces || [])[w.i]); if (cur) return cur;
   const ss = peteSession(pk.idx, pk.ver, pk.mach), t = peteTarget(ss, pk.mach), f = ss.bike ? 2 : 1;
-  if (w.i == null && pk.unit === 'drag' && dragMeters(ss)) return Math.round(dragTime(ss, t.sec) || 480);
-  return Math.round(t.sec ? t.sec * f : 120 * f);
+  const r10 = x => Math.round(x * 10) / 10;   // tideler, som på monitoren
+  if (w.i == null && pk.unit === 'drag' && dragMeters(ss)) return r10(dragTime(ss, t.sec) || 480);
+  return r10(t.sec ? t.sec * f : 120 * f);
 }
 const ppPaceDrag = w => { const pk = ppPick(w.ctx); return w.i == null && pk && pk.unit === 'drag' && !!dragMeters(peteSession(pk.idx, pk.ver, pk.mach)); };
+// Fart med tideler alltid synlige: 1:52.0, 1:52.4
+const ppTenth = sec => { if (!(sec > 0)) return '–'; const t = Math.round(sec * 10), m = Math.floor(t / 600), r = (t % 600) / 10;
+  return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
 const ppPaceSec = () => ui.whl.v != null ? ui.whl.v : ppPaceStart(ui.whl);
 // Knappen som åpner hjulet. Står det ingenting, vises målet i grått.
 function ppPaceBtn(ctx, i, label, hint, val, ph){
-  const t = parseSplit(val) ? splitTxt(parseSplit(val)) : '';
+  const t = parseSplit(val) ? ppTenth(parseSplit(val)) : '';
   return `<div class="field"><span class="whl-l">${label}${hint ? `<small class="muted">${hint}</small>` : ''}</span>
     <button class="whl-btn${t ? '' : ' empty'}" id="ppw-${ctx}-${i == null ? 's' : i}" data-a="ppws:${ctx}:${i == null ? '' : i}" aria-label="${esc(label)}: ${t || 'ikke satt'}. Trykk for å velge">${t || esc(ph || '–:––')}</button></div>`;
 }
 function ppWhlSpec(m){
   if (m === 'pace') { const drag = ppPaceDrag(ui.whl);
     return {lbl: drag ? 'Tid' : 'Snittfart', head: drag ? 'Tid' : 'Snittfart', time: true,
-      cols: [{vals: ckRange(drag ? 0 : 1, drag ? 99 : 9), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}],
-      get: () => { const t = Math.round(ppPaceSec()); return [Math.floor(t / 60), t % 60]; },
-      set: v => { ui.whl.v = v[0] * 60 + v[1]; }, txt: () => splitTxt(ppPaceSec())}; }
+      cols: [{vals: ckRange(drag ? 0 : 1, drag ? 99 : 9), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}, {vals: ckRange(0, 9), unit:'tidel'}],
+      get: () => { const t = Math.round(ppPaceSec() * 10); return [Math.floor(t / 600), Math.floor(t / 10) % 60, t % 10]; },
+      set: v => { ui.whl.v = Math.round((v[0] * 60 + v[1]) * 10 + v[2]) / 10; }, txt: () => ppTenth(ppPaceSec())}; }
   return {lbl: PETE_REF[m], head: 'Testet tid', time: true, txt: () => splitTxt(ppWhlSec(m)), cols: [{vals: ckRange(4, 15), unit:'min'}, {vals: ckRange(0, 59), unit:'sek', pad: true}],
     get: () => { const t = Math.round(ppWhlSec(m)); return [Math.floor(t / 60), t % 60]; },
     set: v => { ui.whl.v = v[0] * 60 + v[1]; }};
@@ -7780,7 +7785,7 @@ function whlHTML(){
   return `<div class="whl-back" data-a="${ok}"></div>
   <div class="whl-sheet" role="dialog" aria-label="${sp.lbl}">
     <div class="whl-head"><span class="lbl">${sp.head || sp.lbl}</span><b id="whlVal">${whlTxt(bi, k)}</b><button class="link" data-a="${done}">Ferdig</button></div>
-    <div class="whl">${sp.cols.map((c, ci) => `<div class="whl-c"><div class="whl-col" data-ci="${ci}" tabindex="0" role="listbox" aria-label="${c.unit}">
+    <div class="whl${sp.cols.length > 2 ? ' whl3' : ''}">${sp.cols.map((c, ci) => `<div class="whl-c"><div class="whl-col" data-ci="${ci}" tabindex="0" role="listbox" aria-label="${c.unit}">
       <div class="whl-list">${c.vals.map(v => `<div class="whl-it" role="option">${c.pad ? String(v).padStart(2, '0') : v}</div>`).join('')}</div>
       </div><span class="whl-u">${c.unit}</span></div>`).join('')}<i class="whl-band" aria-hidden="true"></i></div>
   </div>`;
@@ -9563,7 +9568,7 @@ document.addEventListener('click', ev => {
         // «Ferdig» lagrer det hjulet viser, også når det er målet. Trykk utenfor lagrer bare en endring.
         const pk = ppPick(w.ctx), sec = w.v != null ? w.v : r[0] === 'set' ? ppPaceStart(w) : null;
         if (pk && sec > 0) {
-          if (w.i == null) pk.split = splitTxt(sec); else (pk.paces = pk.paces || [])[w.i] = splitTxt(sec);
+          if (w.i == null) pk.split = ppTenth(sec); else (pk.paces = pk.paces || [])[w.i] = ppTenth(sec);
           if (w.ctx === 'session') save();
         }
         render(); { const b = $('#ppw-' + w.ctx + '-' + (w.i == null ? 's' : w.i)); if (b) b.focus(); } break;
