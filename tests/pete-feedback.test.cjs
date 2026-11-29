@@ -104,3 +104,20 @@ test('drag paces and total time use the wheel with the right start and range',()
   assert.equal(g.state('S.draft.pete.split'),'21:00.0');   // 5000 m på 2:06 per 500 m
   assert.equal(g.state('peteResultSec(pbSession(0,"row"),S.draft.pete)'),126);
 });
+test('first targets come from the tested 2K with Pauls law, and a recent steady row tightens an old test',()=>{
+  const f=fixture();f.run('S.settings.pete.ref={row:450,bike:420}');
+  const t=(pos,mach='row')=>Math.round(f.state(`pbTarget(pbSession(${pos},'${mach}'),'${mach}').sec`)*10)/10;
+  assert.equal(t(1),110);       // 6 × 500 m: 2K-fart 1:52.5 − 2,5 s
+  assert.equal(t(0),127.1);     // 5000 m rolig: + 5·log2(2,5) + 8 s
+  assert.equal(t(11),120);      // 2 × 2000 m: + 7,5 s
+  assert.equal(Math.round(f.state("pbTarget(pbSession(1,'bike'),'bike').sec")*20)/10,102.5);   // sykkel: 4K 7:00 = 1:45 per 1000 m, − 2,5 viste sekunder
+  f.run("pbDone({idx:0,mach:'row',split:'2:06.6',unit:'split'})");
+  assert.equal(t(1),110);       // testen stemmer med den rolige økta, så den står
+  f.run('S.settings.pete.ref.row=480');
+  assert.equal(t(1),114.5);     // gammel test (8:00): strammes inn til 5000 m rolig − 17,1 s + 5 s
+  assert.match(f.state("pbTarget(pbSession(1,'row'),'row').src"),/strammet inn/);
+  f.run('S.settings.pete.ref={}');
+  assert.equal(t(1),114.5);     // uten test: samme regel fra den rolige økta
+  f.run("S.settings.pete.startPaceByKind={row:{speed:115}}");
+  assert.equal(t(1),115);       // en startfart du har valgt selv, går foran
+});

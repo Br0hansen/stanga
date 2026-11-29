@@ -149,9 +149,44 @@ function pbTarget(ss,mach){
   }
   const start=pbStartPace(mach,ss.kind);
   if(start>0)return {sec:start,src:'din valgte startfart for '+PB_KIND[ss.kind]+' · '+PETE_MACH[mach]};
-  // Explicitly labelled fallback, not an automatic estimate of a new 2K personal best.
-  const tested=(S.settings.pete.ref||{})[mach];
-  return tested>0 ? {sec:tested/(ss.bike?8:4)+15/(ss.bike?2:1),src:'forsiktig Stanga-startanslag fra testtid + 15 s; juster etter følelse'} : {sec:null,src:'velg en rolig startfart nedenfor'};
+  const steadyRef=entries.filter(r=>pbSession(r.pos,mach).kind==='steady').sort((a,b)=>b.pos-a.pos)[0];
+  const test=pbTestTarget(ss,mach);
+  if(test)return pbSteadyCap(test,ss,mach,steadyRef);
+  if(steadyRef && ss.kind!=='steady'){
+    const sec=pbSteadyCapSec(ss,mach,steadyRef,null);
+    return {sec,src:'Stanga-startforslag fra rolig økt i uke '+(pbSession(steadyRef.pos,mach).w+1)+' · legg inn testet tid for et bedre mål'};
+  }
+  return {sec:null,src:'velg en rolig startfart nedenfor'};
+}
+/* Første mål ut fra testet tid (2K, sykkel 4K), når programmet ikke har egne resultater å bygge på.
+   Pauls lov: snittfarten blir ca. 5 s tregere per 500 m hver gang distansen dobles (samme som ~4 % i Riegels formel).
+   Tillegget over makskurven: intervaller +7,5 s (gir 500 m-drag på 2K-fart − 2,5 s, som den gamle Pete-rotasjonen),
+   rolig arbeid +8 s (5000 m blir 2K-fart + 14,6 s). Drag på tid regnes om til meter med testfarten.
+   Alle tillegg er i viste sekunder; på sykkel (fart per 1000 m) halveres de internt. Dette er Stangas regel, ikke Marstons. */
+const PB_PAUL = 5, PB_ADD = {speed:7.5, endur:7.5, steady:8}, PB_SLACK = 5;
+// Viste sekunder over testfarten for økta. base = fart per 500 m (sykkel: per 500 sykkelmeter) på testen.
+function pbAdd(ss,base){
+  const rep=ss.time ? -ss.len*60/base*500 : ss.d[0];
+  return PB_PAUL*Math.log2(rep/(ss.bike?4000:2000))+PB_ADD[ss.kind];
+}
+function pbTestTarget(ss,mach){
+  const tested=(S.settings.pete.ref||{})[mach];if(!(tested>0))return null;
+  const f=ss.bike?2:1, base=tested/(ss.bike?8:4), add=pbAdd(ss,base);
+  const n=x=>Math.abs(x).toFixed(1).replace('.',',');
+  return {sec:Math.round((base*f+add)*10)/10/f,src:'testet '+(ss.bike?'4K':'2K')+' ('+splitTxt(tested)+') · '+n(add)+' s '+(add<0?'raskere':'roligere')+' enn testfarten'};
+}
+/* Sikkerhetsnett: den siste rolige økta viser hva du minst klarer. Samme modell gir hvor mye raskere
+   intervallene skal gå enn den (500 m-drag: ca. 17 s raskere enn 5000 m rolig). Målet får være høyst 5 s
+   roligere enn det, så en gammel testtid ikke gir intervaller som er roligere enn det du allerede har rodd. */
+function pbSteadyCapSec(ss,mach,steadyRef,base){
+  const f=ss.bike?2:1, sss=pbSession(steadyRef.pos,mach);
+  base=base||steadyRef.sec-pbAdd(sss,steadyRef.sec)/f;
+  return Math.round((steadyRef.sec*f-(pbAdd(sss,base)-pbAdd(ss,base))+PB_SLACK)*10)/10/f;
+}
+function pbSteadyCap(t,ss,mach,steadyRef){
+  if(ss.kind==='steady' || !steadyRef)return t;
+  const tested=S.settings.pete.ref[mach], cap=pbSteadyCapSec(ss,mach,steadyRef,tested/(ss.bike?8:4));
+  return t.sec>cap ? {...t,sec:cap,src:t.src+' · strammet inn etter den rolige økta di i uke '+(pbSession(steadyRef.pos,mach).w+1)} : t;
 }
 function pbNote(ss){
   if(ss.day===0 && ss.w===19)return 'Start rolig. Øk gradvis mot snittfarten fra 10 km når omtrent 5 km gjenstår.';
