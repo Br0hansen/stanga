@@ -34,6 +34,15 @@ Appen har fire faner: **I dag** (dagens økt), **Program**, **Fremgang** og **Sa
 
 **Program** er delt i **Plan**, **Oppsett** og **Bibliotek**. Plan viser det aktive opplegget, pågående økt med direktevei til I dag, og kommende uker. Oppsett samler arbeidsvekter, faste øvelsesbytter, Pete Plan, lagrede maksløft og avslutning. Bibliotek beholder alle ferdige og egne programmer, programguiden, startvekter, kopiering og deling.
 
+## Kort start
+
+Uten aktivt program starter **I dag** med fire spørsmål, ett om gangen: **Hva vil du mest?** (bli sterkere, bygge muskler, styrke og kondisjon, konkurrere i ATHX eller bare logge), **hvor lenge du har trent styrke**, **hvor mange dager i uka** og **hvilken stang**. Så foreslår appen ett program med én setning om hvorfor, to andre som passer og lenke til Programguiden. «Se programmet og startvekter» åpner programsiden, der du velger startvekter og aktiverer. **Tilbake** går til forslaget igjen.
+
+- «Bare logge» åpner fri økt med en gang.
+- Stanga lagres i innstillingene med en gang (samme som **Innstillinger → Stang**).
+- To dager i uka gir en merknad: øktene går i rekkefølge, så det går bare litt tregere. Et program med tre økter for den som har fem dager, sier hva de andre dagene kan brukes til.
+- Svarene ligger bare i minnet (`ui.ks`). Reglene står i `ksPick(mål, erfaring, dager)`, som er en ren funksjon og testes for alle kombinasjoner.
+
 ## I økta
 
 - **Oversikt før økta:** Før økta er startet, viser I dag første løft med vekt, skiver og endringen siden sist («2,5 kg opp siden sist», «Samme vekt som sist»). Under står resten av økta og det som er planlagt etter styrken. Hviledag, varsel om metcon nylig og valget om lett uke står også her, sammen med «Hopp over økta». Ingen sett kan trykkes før du trykker **Start økt**. En økt med loggede sett eller oppvarming åpnes rett i økta.
@@ -63,6 +72,17 @@ Trykk på en økt under **Fremgang** for å åpne den. Nederst står **Endre** o
 - **Endre** gir et skjema med dato, kg og reps for hvert sett, RPE for hvert løft (vurdering for clean), resultatet på en metcon, minutter og RPE på metcon eller kondisjon og notatet. Trykk på valgt RPE en gang til for å fjerne den. Minuttene teller i metcon-budsjettet. Tomt felt for minutter betyr ukjent lengde. Tomt felt for reps betyr at settet ikke ble tatt. Endringene gjelder loggen, kurvene og rekordene. **Programmet regnes ut på nytt** når du endrer RPE, vurdering, kg eller reps på en av de siste 8 øktene i programmet. Appen spoler tilbake til før økta og spiller av øktene etter den med tallene du logget, én gang med de gamle og én gang med de nye tallene. Per løft: ville en senere økt fått andre vekter i løftet, er tallet brukt, og løftet står som før. Løft du ikke har tatt igjen siden, oppdateres. Loggen endres aldri, bortsett fra økta du retter. Hoppede økter flytter ingen vekter, og frie økter og venners økter teller ikke. Fremgang viser hva som endret seg, hvilken økt de nye vektene gjelder fra, og hvilke løft som står. De nye tallene gjelder alle økter du ikke har tatt, også neste økt på økt-siden (for eksempel en hjelpeøvelse som regnes fra 1RM). Er et løft ikke med i neste økt, ser du de nye tallene den dagen løftet kommer igjen. Er neste økt påbegynt, eller er programmet startet på nytt siden, flyttes ikke vektene. Bare den nyeste økta kan angres helt ved å slette den.
 - **Slett** spør først. Den nyeste programøkta kan angres helt: programmet går tilbake til der det var før økta, med samme vekter og samme neste økt. Det gjelder også en økt som er hoppet over. Eldre økter slettes bare fra loggen, og vektene i programmet står som de er.
 - Teknisk: Den nyeste økta i `S.history` har en kopi av programmet fra før økta (`undo`). Kopien fjernes fra den forrige økta når en ny lagres, så bare én kopi finnes om gangen.
+
+## Side per løft
+
+Trykk på et løft under **Toppvekt per økt** i **Fremgang**. Løft som bare er logget én gang, eller som ikke står i kurvene, ligger under **Alle løft**.
+
+- **Øverst:** anslått 1RM nå, det beste noensinne med dato, og antall økter. Under står én setning om utviklingen, for eksempel «Anslått 1RM har gått opp 7,5 kg på 8 uker» eller at løftet ikke har slått det beste de siste fire øktene.
+- **Kurven** viser anslått 1RM for hver økt (Epley fra det beste settet, opp til 12 reps, samme som rekordene i økta). Avstanden mellom punktene følger datoene, så et opphold vises som et opphold. Rekorder har en ring. Velg **3 mnd**, **1 år** eller **Alt**.
+- **Tyngste vekt per antall reps:** 1, 3, 5, 8 og 10 reps. Er samme sett rekorden for flere repstall, står det bare én gang.
+- **Øktene:** alle øktene med løftet, nyeste først, med like sett slått sammen («3 × 5 · 100 kg»), økta og programmet. 20 vises, **Vis flere** henter resten.
+- Løft uten vekt (kroppsvekt) bruker flest reps, og komplekser bruker tyngste vekt.
+- Alt regnes fra loggen (`liftStats` i `index.html`). Ingenting nytt lagres.
 
 ## Skybackup
 
@@ -263,6 +283,15 @@ Du kan lage så mange metcons du vil i tillegg til dem i øktbanken.
 - Velger du en egen metcon til en time i Sammen, sendes den som tekst, fordi vennene dine ikke har den i øktbanken.
 - De lagres i `S.mine` og følger med i skybackup og eksport.
 
+## Del en metcon med de du trener med
+
+Har du lagt en metcon fra øktbanken (eller en egen) på dagens økt, står **Del med de du trener med** under klokka. Den viser hvem du kan dele med: timene du er med på i dag først (eieren og alle påmeldte), så gruppene dine og vennene dine. Et trykk sender metconen, og raden står som «Delt».
+
+- **Hos mottakeren** står metconen øverst på **I dag** («@kari delte en metcon») med **Legg inn i økta** og **Ikke nå**, og som et kort i chatten med **Legg inn i dagens økt**. Den legges inn som om du hadde valgt den selv: klokka, resultat og metcon-budsjettet virker som vanlig. Finnes den i øktbanken, brukes økta derfra, med tidligere resultater.
+- Har du allerede en metcon med resultat i økta, spør appen før den byttes ut. Uten program blir den en fri økt.
+- Metconen sendes som en vanlig chatmelding som begynner med «Metcon til dagens økt: «Navn»», så den er lesbar i pushvarselet. Det trengs ingen endring i databasen. Til en venn du ikke har skrevet til før, lages samtalen først.
+- Delte metcons hentes sammen med resten av Sammen, bare fra samtaler med meldinger i dag. Hva du har svart (lagt inn eller «Ikke nå»), ligger i `S.wodSeen` og ryddes etter to dager.
+
 ## Metcon-budsjett
 
 Når du slår på «Logg en metcon jeg tok», velger en økt fra øktbanken eller logger en fri økt, kan du legge inn type, minutter og RPE. Fra øktbanken foreslår appen type og minutter ut fra økta. Appen viser minutter og belastning (minutter × RPE) for de siste sju dagene. I Strength & Power vises også budsjettet for fasen, og appen varsler når en metcon ligger for nær knebøy, clean eller benk. I Burgener 12 uker er budsjettet per uke (40, 30, 20 og 10 minutter), og appen varsler når en beintung eller olympisk metcon ligger dagen før snatch eller clean & jerk.
@@ -343,7 +372,7 @@ Vil du legge til et nytt program som bruker en eksisterende regel, holder det å
 
 ## Kontroll av endringer
 
-Kjør `node --test tests/*.test.cjs`. Testene dekker Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
+Kjør `node --test tests/*.test.cjs`. Testene dekker kort start (`kort-start`), deling av metcon (`metcon-deling`), siden per løft (`loft-side`), Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
 
 ### Simulering av Pete Plan
 

@@ -317,6 +317,7 @@ textarea:focus{border-color:var(--accent);outline:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 .empty{display:grid;gap:14px;padding:28px 0}
+.empty .bar+.eyebrow{margin-top:10px}
 .empty .bar{height:6px;width:120px;background:var(--chalk-3);border-radius:2px;position:relative;margin:8px 0 6px 18px}
 .empty .bar::before,.empty .bar::after{content:"";position:absolute;top:-17px;width:9px;height:40px;border-radius:1px;background:var(--p20)}
 .empty .bar::before{left:6px;box-shadow:-11px 0 0 var(--p25)} .empty .bar::after{right:6px;box-shadow:11px 0 0 var(--p25)}
@@ -407,6 +408,15 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .wodbox{gap:10px}
 .wodbox h2{font-size:20px}
 .wodbox .top{display:flex;justify-content:space-between;align-items:center}
+.wodbox>.btn.sm{justify-self:start}
+.wsh{display:grid;gap:8px}
+.wsh-ok{font-style:normal;font-weight:700;flex:none}
+.wodin{gap:8px}
+.wodin details summary{cursor:pointer;color:var(--chalk-2);font-size:14px}
+.ch-msg.ch-wod{display:grid;gap:6px;max-width:88%}
+.ch-wod .lbl{margin:0}
+.ch-wod .wodtxt{font-size:14px;color:inherit}
+.ch-wod .btn{justify-self:start}
 .prev{display:grid;gap:4px}
 .prev .ln{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--chalk-2);font-variant-numeric:tabular-nums}
 .sess-wod{display:grid;gap:4px}
@@ -691,6 +701,20 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .cal-key i.sk{width:12px;height:2px;border-radius:1px;background:var(--ink-3)}
 .tr .tr-kg{font:800 22px/1 var(--face);font-stretch:68%;color:var(--chalk);min-width:3.2ch;text-align:right}
 .tr .tr-d{font-weight:600;font-size:13px;min-width:4ch;text-align:right}
+.tr-btn{appearance:none;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tr-btn .chev{flex:none}
+.lift-say{margin:10px 0 2px;font-size:16px}
+.lchart{width:100%;height:auto;display:block;margin-top:6px}
+.lc-grid{stroke:var(--line);stroke-width:1}
+.lc-ax{fill:var(--chalk-2);font:12px var(--face)}
+.lc-line{stroke:var(--accent)}
+.lc-pt{fill:var(--accent)}
+.lc-pr{fill:var(--iron);stroke:var(--accent);stroke-width:2.5}
+.lift-row{align-items:flex-start}
+.lift-row .lift-d{min-width:4.5ch;color:var(--chalk-2);font-size:14px}
+.lift-row .lift-s{flex:1;display:grid;gap:2px;white-space:normal;min-width:0}
+.lift-row .lift-s b{font-weight:500;color:var(--chalk);font-size:15px}
+.lift-row .lift-s small{font-size:13px}
 .miss-t{color:var(--miss)}
 .sess{padding:0;gap:0;overflow:hidden}
 .sess.open{padding-bottom:14px}
@@ -1142,7 +1166,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 130;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 131;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5721,6 +5745,7 @@ function wodBox(w, ctx){
       ${ckOn() ? `<button class="btn ghost" data-a="ck:show">Klokka går · åpne den</button>`
         : `<div class="ck-go"><button class="btn" data-a="ck:wod:${ctx}">${playSVG}Start klokke</button><button class="btn ghost" data-a="ck:edit:${ctx}">Endre</button>
         <p class="small muted">${esc(ckDesc(ckFromWod(w)))}${ckCd() ? ' · ' + ckCd() + ' s nedtelling' : ''}</p></div>`}
+      ${auth && (w.tekst || '').trim() ? `<button class="btn ghost sm" data-a="wodshare:${ctx}" aria-expanded="${!!(ui.wsh && ui.wsh.ctx === ctx && ui.wsh.tekst === w.tekst)}">Del med de du trener med</button>${wodSharePanel(ctx)}` : ''}
       <label for="wodRes" class="lbl">Resultat</label>
       <input id="wodRes" class="txt" type="text" data-ctx="${ctx}" placeholder="For eksempel 12:34, 8 runder + 5 eller 60 kg" value="${esc(w.resultat)}" autocomplete="off">
       ${prevResults(w.id)}
@@ -6444,21 +6469,86 @@ function vTodayStart(p, s, g, tot, info){
   h += vTodayStartAfter(p, s);
   return h + vTodayLeave(p, s, g, tot, false) + '</section>';
 }
+/* ---------- Kort start ----------
+   Uten aktivt program: fire spørsmål (mål, erfaring, dager i uka, stang), så foreslår appen ett program med en setning om hvorfor.
+   «Bare logge» går rett til fri økt. Svarene ligger i ui.ks og glemmes når appen lukkes. Stanga lagres i innstillingene. */
+const KS_GOALS = [
+  ['strong', 'Bli sterkere', 'Knebøy, benk, markløft og press'],
+  ['muscle', 'Bygge muskler', 'Mer volum, flere øvelser per muskel'],
+  ['hybrid', 'Styrke og kondisjon', 'Løft og metcon i samme plan'],
+  ['athx', 'Konkurrere i ATHX', 'Plan regnet baklengs fra stevnet'],
+  ['log', 'Bare logge', 'Ingen plan. Logg det du gjør, når du gjør det']];
+const KS_EXP = [['new', 'Jeg er ny', 'Lite eller ingen trening med stang'], ['lt1', 'Under ett år', 'Kjenner løftene, men har ikke fulgt et program lenge'], ['gt1', 'Over ett år', 'Har fulgt programmer og kjenner maksløftene mine']];
+const KS_DAYS = [[2, '2 dager'], [3, '3 dager'], [4, '4 dager'], [5, '5 dager eller flere']];
+// Ren funksjon, så den kan testes: svarene inn, ett program, inntil to alternativer og en begrunnelse ut
+function ksPick(goal, exp, days){
+  const r = (id, alts, why) => ({id, alts, why, note: ''});
+  let o;
+  if (goal === 'athx') o = r('athx27', ['hybrid'], 'Planen regnes baklengs fra stevnet, med styrke, løp, ski og Metcon X i riktig rekkefølge.');
+  else if (goal === 'muscle') o = exp === 'new' ? r('bro', ['rp3'], 'Tre helkroppsøkter med de samme øvelsene hele veien, så det er lett å lære dem og se fremgang.')
+    : days >= 5 ? r('nf5', ['hybrid', 'rp3'], 'Fem dager delt på muskelgrupper gir mye volum per muskel, med deload mellom mesosyklusene.')
+    : days === 4 ? r('hybrid', ['rp3', 'nf5'], 'Du velger selv fire treningsdager og hvilke muskler som skal få mest volum.')
+    : r('rp3', ['bro', 'rpkb'], 'Helkropp tre dager i uka, med volum som øker gjennom mesosyklusen og en lett uke til slutt.');
+  else if (goal === 'hybrid') o = exp === 'new' ? r('hybrid', ['sl5x5'], 'Du velger dager og lengde selv, og styrken og kondisjonen står i samme plan fra start.')
+    : days === 3 && exp === 'gt1' ? r('hh12', ['mmc12', 'emc12'], 'Tre styrkeøvelser og en metcon i hver økt, med vektene regnet ut fra det du faktisk klarer.')
+    : days === 3 ? r('mmc12', ['hybrid', 'hh12'], 'Styrke, metcon og finisher i hver økt. Sekundærløftene styres av hvor tungt det kjennes.')
+    : r('hybrid', ['hh12', 'mmc12'], 'Du velger hvor mange dager i uka, og appen fordeler styrke og kondisjon over dem.');
+  else o = exp === 'new' ? r('sl5x5', ['ss', 'gzclp'], 'Få løft og litt tyngre hver økt. Det går raskest å bli sterk når du er ny.')
+    : exp === 'lt1' ? r('gzclp', ['sl5x5', '531fsl'], 'Et tungt løft, et volumløft og en lett øvelse i hver økt. Når et løft stopper opp, deles repsene opp, så du kommer videre.')
+    : days >= 4 ? r('531', ['jugg', '531fsl'], 'Ett hovedløft per økt med mye volum, og vekten opp hver fjerde uke. Passer når fremgangen ikke lenger kommer hver uke.')
+    : r('531fsl', ['cube', 'sp12'], 'Ett hovedløft per økt og vekten opp hver fjerde uke. Lite nok volum til at du kan ta metcons ved siden av.');
+  if (days === 2 && goal !== 'athx') o.note = 'Ingen av programmene er laget for to dager, men øktene går i rekkefølge, så du tar neste økt når du trener. Det går bare litt tregere.';
+  if (days === 2 && goal === 'athx') o.note = 'ATHX-planen trenger minst tre dager i uka. Velg 3 økter når du setter den opp.';
+  if (days >= 5 && /^(sl5x5|ss|gzclp|531fsl|bro|rp3|mmc12|hh12)$/.test(o.id)) o.note = 'Programmet har tre økter i uka. De andre dagene kan du hvile, ta en metcon eller slå på Pete Plan for kondisjon.';
+  return o;
+}
+function vKortStart(){
+  const k = ui.ks = ui.ks || {step: 1}, opt = (a, n, d) => `<button data-a="${a}"><span><b>${n}</b>${d ? `<small>${d}</small>` : ''}</span>${chev}</button>`;
+  const head = (n, q) => `<p class="eyebrow">Kort start · ${n} av 4</p><h1 tabindex="-1">${q}</h1>`;
+  const back = `<button class="link" data-a="ks:back">‹ Tilbake</button>`;
+  if (k.step === 1) return `${head(1, 'Hva vil du mest?')}
+      <p class="muted">Svar på fire spørsmål, så foreslår appen et program. Du kan bytte når du vil.</p>
+      <div class="plist">${KS_GOALS.map(([v, n, d]) => opt('ks:goal:' + v, n, d)).join('')}</div>`;
+  if (k.step === 2) return `${back}${head(2, 'Hvor lenge har du trent styrke?')}
+      <div class="plist">${KS_EXP.map(([v, n, d]) => opt('ks:exp:' + v, n, d)).join('')}</div>`;
+  if (k.step === 3) return `${back}${head(3, 'Hvor mange dager i uka kan du trene?')}
+      <div class="plist">${KS_DAYS.map(([v, n]) => opt('ks:days:' + v, n)).join('')}</div>`;
+  if (k.step === 4) return `${back}${head(4, 'Hvilken stang bruker du?')}
+      <div class="plist">${opt('ks:bar:20', '20 kg', 'Vanlig olympisk stang')}${opt('ks:bar:15', '15 kg', 'Kortere og lettere stang')}</div>
+      <p class="muted small">Skivene og oppvarmingen regnes ut fra stanga. Du kan endre det under Innstillinger.</p>`;
+  const o = ksPick(k.goal, k.exp, k.days), p = prog(o.id), alts = o.alts.map(prog).filter(Boolean);
+  return `${back}<p class="eyebrow">Kort start · forslag</p><h1 tabindex="-1">${p.name}</h1>
+      <section class="box"><p>${o.why}</p>
+        <div class="meta"><span class="pill">${p.level}</span><span class="pill">${p.perWeek} økter/uke</span></div>
+        ${o.note ? `<p class="small muted">${o.note}</p>` : ''}
+        <button class="btn" data-a="ksopen:${p.id}">Se programmet og startvekter</button></section>
+      ${alts.length ? `<h2 class="sec">Andre som passer</h2><div class="plist">${alts.map(a => opt('ksopen:' + a.id, a.name, (PROG_WHAT[a.id] || a.level) + ' · ' + a.perWeek + ' økter/uke')).join('')}</div>` : ''}
+      <div class="plist">${opt('ksopen:guide', 'Programguide', 'Hva passer for deg, og hva sier forskningen?')}</div>
+      <button class="link" data-a="ks:restart">Start spørsmålene på nytt</button>`;
+}
+function ksDo(r){
+  const k = ui.ks = ui.ks || {step: 1};
+  if (r[0] === 'back') k.step = Math.max(1, k.step - 1);
+  else if (r[0] === 'restart') ui.ks = {step: 1};
+  else if (r[0] === 'goal') { if (r[1] === 'log') { ui.ks = {step: 1}; ui.free = true; render(); toTop(); return; } k.goal = r[1]; k.step = 2; }
+  else if (r[0] === 'exp') { k.exp = r[1]; k.step = 3; }
+  else if (r[0] === 'days') { k.days = +r[1] || 3; k.step = 4; }
+  else if (r[0] === 'bar') { S.settings.bar = r[1] === '15' ? 15 : 20; save(); k.step = 5; }
+  render(); toTop();
+}
+
 function vToday(){
   if (ui.bank) return vBank();
   if (ui.free) return vFree();
   const g = S.draft && S.draft.guest;   // samme økt som en venn, se guestSess
   if (!S.active && !g) return `
-    <div class="h-row h-end">${topBtns()}</div>${guestToday()}
+    <div class="h-row h-end">${topBtns()}</div>${guestToday()}${wodInToday()}
     <div class="empty">
-      <div class="bar" aria-hidden="true"></div>
-      <h1>Hva vil du trene?</h1>
-      <p class="muted">Du trenger ikke program for å bruke appen. Velg det som passer, og bytt når du vil.</p>
-      <div class="plist">
-        <button data-a="tab:plan"><span><b>Følg et styrkeprogram</b><small>Legg inn startvektene, så lager appen øktene for deg</small></span>${chev}</button>
-        <button data-a="free"><span><b>Bare metcon eller fri økt</b><small>Ingen plan. Logg det du gjør, når du gjør det</small></span>${chev}</button>
-      </div>
-      ${quickPick('free', false)}
+      ${ui.ks && ui.ks.step > 1 ? '' : '<div class="bar" aria-hidden="true"></div>'}
+      ${vKortStart()}
+      ${ui.ks && ui.ks.step > 1 ? '' : `<h2 class="sec">Eller</h2>
+      <div class="plist"><button data-a="tab:plan"><span><b>Se alle programmene</b><small>Velg selv i biblioteket</small></span>${chev}</button></div>
+      ${quickPick('free', false)}`}
     </div>`;
   const p = g ? {name: 'Engangsøkt', prog: 'guest'} : prog(S.active.programId);
   // ATHX følger kalenderen. En økt du ikke har begynt på, byttes når uka er over.
@@ -6511,6 +6601,7 @@ function vToday(){
   const setsLeft = s.ex.reduce((n, e) => n + e.sets.filter(x => x.d == null).length, 0);
   const mins = Math.floor((Date.now() - s.started) / 60000);
   if (!g) h += guestToday();
+  h += wodInToday();
   const info = p.prog === 'athx' ? axStatus(S.active, s)
     : g ? `<p class="muted small">Vektene er regnet ut fra dine makser. Programmet ditt står der det står.</p>`
     : ['mmc','emc','cir','cbe'].includes(p.prog) && s.ex[0] && S.active.e1rm[s.ex[0].lift] ? `<p class="muted small">Treningsmaks ${liftName(s.ex[0].lift).toLowerCase()}: ${fmt(Math.round((s.ex[0].cbeWk ? cbeTm(S.active, s.ex[0].lift, s.ex[0].cbeWk) : mmcTm(S.active, s.ex[0].lift)) * 2) / 2)} kg</p>`
@@ -6913,7 +7004,109 @@ function vCalendar(){
   return `<div class="cal" role="img" aria-label="Treningsdager de siste fire ukene">${['M','T','O','T','F','L','S'].map(d => `<span>${d}</span>`).join('')}${cells.join('')}</div>
     <div class="cal-key"><span><i class="st"></i>Styrke</span><span><i class="mc"></i>Metcon</span><span><i class="sk"></i>Hoppet over</span></div>`;
 }
+/* ---------- Side per løft ----------
+   Trykk på et løft under Fremgang. Alt regnes fra loggen (S.history): anslått 1RM per økt (Epley, opp til 12 reps, som rekordene),
+   tyngste vekt for 1, 3, 5, 8 og 10 reps, en setning om utviklingen og alle øktene med løftet.
+   Løft uten vekt (kroppsvekt) og komplekser bruker flest reps eller tyngste vekt i stedet for 1RM. */
+function liftStats(l){
+  const L = LIFTS[l] || {}, out = [];
+  [...S.history].filter(h => !h.skipped && h.ex).sort((a, b) => a.date - b.date).forEach(h => {
+    const sets = h.ex.filter(e => e.lift === l).flatMap(e => e.sets).filter(x => x.d > 0);
+    if (!sets.length) return;
+    const top = Math.max(...sets.map(x => x.w || 0)), reps = Math.max(...sets.map(x => x.d));
+    out.push({date: h.date, day: h.day || '', prog: h.programId, sets, top, reps, e: bestE1(sets), vol: sets.reduce((n, x) => n + (x.w || 0) * x.d, 0)});
+  });
+  const bw = out.length > 0 && out.every(x => !x.top), cx = !!L.cx;
+  const kind = bw ? 'reps' : cx ? 'top' : 'e1';
+  out.forEach(x => { x.v = kind === 'reps' ? x.reps : kind === 'top' ? x.top : x.e || x.top; });
+  // Rekord: første økt som slo alle før seg
+  let best = 0; out.forEach(x => { x.pr = x.v > best + 0.01 && best > 0; best = Math.max(best, x.v); });
+  // Tyngste vekt du har klart med minst så mange reps
+  const rm = kind === 'reps' ? [] : [1, 3, 5, 8, 10].map(r => {
+    let b = null; out.forEach(x => x.sets.forEach(y => { if (y.d >= r && y.w > 0 && (!b || y.w > b.w)) b = {r, w: y.w, d: y.d, date: x.date}; }));
+    return b;
+  }).filter(Boolean).filter((b, i, a) => !a.some(c => c.r > b.r && c.w >= b.w));   // 112,5 × 5 er også rekorden for 1 og 3 reps, så den står bare én gang
+  return {l, kind, list: out, rm, best: out.reduce((a, x) => !a || x.v > a.v ? x : a, null), say: liftSay(out, kind)};
+}
+// Én setning om utviklingen. Ser på de siste åtte ukene, og på om de siste øktene har slått det beste fra før.
+function liftSay(list, kind){
+  const unit = v => kind === 'reps' ? fmt(v) + ' reps' : fmt(Math.round(v * 2) / 2) + ' kg';
+  const what = kind === 'reps' ? 'Flest reps' : kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
+  if (!list.length) return '';
+  if (list.length === 1) return 'Logg løftet én gang til, så kommer kurven.';
+  const last = list[list.length - 1], from = last.date - 56 * 864e5;
+  const win = list.filter(x => x.date >= from), base = list.filter(x => x.date < from).pop() || win[0];
+  const peak = Math.max(...win.map(x => x.v)), d = peak - base.v;
+  const weeks = Math.max(1, Math.round((last.date - base.date) / (7 * 864e5)));
+  // Står det stille? De fire siste øktene har ikke slått det beste før dem
+  const n = list.length;
+  if (n >= 5) {
+    const before = Math.max(...list.slice(0, n - 4).map(x => x.v)), recent = Math.max(...list.slice(-4).map(x => x.v));
+    if (recent <= before + 0.01) return `${what} har ikke slått ${unit(before)} de siste fire øktene. Står det stille lenge, kan en lett uke eller færre reps hjelpe.`;
+  }
+  if (base === win[0] && win.length < 2) return `${what} er ${unit(last.v)}.`;
+  if (Math.abs(d) < 0.01) return `${what} er ${unit(peak)}, det samme som for ${weeks} ${weeks === 1 ? 'uke' : 'uker'} siden.`;
+  return `${what} har gått ${d > 0 ? 'opp' : 'ned'} ${unit(Math.abs(d))} på ${weeks} ${weeks === 1 ? 'uke' : 'uker'}.`;
+}
+const liftDate = t => new Date(t).toLocaleDateString('nb-NO', Object.assign({day:'numeric', month:'short'}, new Date(t).getFullYear() !== new Date().getFullYear() ? {year:'numeric'} : {})).replace('.', '');
+// Kurve over tid: x følger datoene, så et opphold vises som et opphold. Rekorder har en ring.
+function liftChart(st, per){
+  const now = Date.now(), cut = per === '3m' ? now - 91 * 864e5 : per === '1y' ? now - 365 * 864e5 : 0;
+  const pts = st.list.filter(x => x.date >= cut);
+  if (pts.length < 2) return `<p class="muted small">${st.list.length < 2 ? 'Kurven kommer når du har logget løftet to ganger.' : 'For få økter i denne perioden. Velg en lengre periode.'}</p>`;
+  const W = 320, H = 150, L = 38, R = 10, T = 12, B = 24;
+  const t0 = pts[0].date, t1 = pts[pts.length - 1].date, span = t1 - t0 || 1;
+  let lo = Math.min(...pts.map(x => x.v)), hi = Math.max(...pts.map(x => x.v));
+  if (hi - lo < 5) { lo -= 2.5; hi += 2.5; }
+  const pad = (hi - lo) * .1; lo = Math.max(0, lo - pad); hi += pad;
+  const X = t => L + (t - t0) / span * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const r = v => st.kind === 'reps' ? Math.round(v) : Math.round(v);
+  const line = pts.map(x => X(x.date).toFixed(1) + ',' + Y(x.v).toFixed(1)).join(' ');
+  const grid = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="lc-grid"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" class="lc-ax">${r(v)}</text>`).join('');
+  const last = pts[pts.length - 1], first = pts[0];
+  const lbl = `${st.kind === 'reps' ? 'Flest reps' : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM'} fra ${liftDate(first.date)} til ${liftDate(last.date)}: fra ${fmt(r(first.v))} til ${fmt(r(last.v))}${st.kind === 'reps' ? ' reps' : ' kg'}, høyest ${fmt(r(Math.max(...pts.map(x => x.v))))}.`;
+  return `<svg class="lchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lbl)}">
+    ${grid}
+    <polyline points="${line}" fill="none" class="lc-line" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map(x => `<circle cx="${X(x.date).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="${x.pr ? 4.5 : 2.5}" class="${x.pr ? 'lc-pr' : 'lc-pt'}"/>`).join('')}
+    <text x="${L}" y="${H - 6}" class="lc-ax">${liftDate(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" class="lc-ax">${liftDate(t1)}</text>
+  </svg>`;
+}
+function vLift(l){
+  const st = liftStats(l), name = liftName(l), per = ui.liftPer || 'all';
+  const unit = st.kind === 'reps' ? ' reps' : ' kg', val = v => fmt(Math.round(v * 2) / 2);
+  let h = `<button class="link" data-a="liftx">‹ Fremgang</button>
+    <header class="head"><p class="eyebrow">Fremgang</p><h1 tabindex="-1">${esc(name)}</h1></header>`;
+  if (!st.list.length) return h + `<p class="muted">Du har ikke logget ${esc(name.toLowerCase())} ennå.</p>`;
+  const last = st.list[st.list.length - 1], what = st.kind === 'reps' ? 'Flest reps' : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
+  h += `<section class="box">
+    <div class="log-sum">
+      <div><b>${val(last.v)}<small>${unit.trim()}</small></b><span>${st.kind === 'e1' ? 'anslått 1RM nå' : st.kind === 'reps' ? 'flest reps sist' : 'tyngste sist'}</span></div>
+      <div><b>${val(st.best.v)}<small>${unit.trim()}</small></b><span>beste · ${liftDate(st.best.date)}</span></div>
+      <div><b>${st.list.length}</b><span>${st.list.length === 1 ? 'økt' : 'økter'}</span></div>
+    </div>
+    <p class="lift-say">${esc(st.say)}</p>
+    ${st.list.length > 1 ? `<div class="seg" role="group" aria-label="Periode">${[['3m', '3 mnd'], ['1y', '1 år'], ['all', 'Alt']].map(([k, n]) =>
+      `<button data-a="liftper:${k}" aria-pressed="${per === k}">${n}</button>`).join('')}</div>` : ''}
+    ${liftChart(st, per)}
+    ${st.kind === 'e1' ? '<p class="muted small">Anslått 1RM regnes fra det beste settet i hver økt (opp til 12 reps). Ringene er rekorder.</p>' : ''}
+  </section>`;
+  if (st.rm.length) h += `<h2 class="sec">Tyngste vekt per antall reps</h2><section class="box trend">${st.rm.map(b =>
+    `<div class="tr"><b>${b.r === 1 ? '1 rep' : b.r + ' reps'}</b><span>${liftDate(b.date)}${b.d > b.r ? ' · tok ' + b.d : ''}</span><span class="tr-kg">${val(b.w)}</span></div>`).join('')}</section>`;
+  const all = [...st.list].reverse(), n = ui.liftN || 20;
+  h += `<h2 class="sec">Øktene</h2><section class="box trend">${all.slice(0, n).map(x => {
+    // Like sett slås sammen: 100×5, 100×5, 100×5 blir 3 × 5 · 100 kg
+    const grp = []; x.sets.forEach(y => { const g = grp[grp.length - 1]; if (g && g.w === y.w && g.d === y.d) g.n++; else grp.push({w: y.w, d: y.d, n: 1}); });
+    const txt = grp.map(g => (g.n > 1 ? g.n + ' × ' : '') + g.d + (g.w ? ' · ' + fmt(g.w) + ' kg' : '')).join(', ');
+    const p = prog(x.prog);
+    return `<div class="tr lift-row"><span class="lift-d">${liftDate(x.date)}</span><span class="lift-s"><b>${esc(txt)}</b><small>${esc(x.day)}${p ? ' · ' + esc(p.name) : ''}</small></span>${st.kind === 'e1' ? `<span class="tr-d${x.pr ? ' ok-t' : ''}">${x.pr ? 'Rekord · ' : ''}${val(x.e)}</span>` : x.pr ? '<span class="tr-d ok-t">Rekord</span>' : ''}</div>`;
+  }).join('')}</section>
+  ${all.length > n ? `<button class="btn ghost" data-a="liftmore">Vis flere (${all.length - n})</button>` : ''}`;
+  return h;
+}
+
 function vLog(){
+  if (ui.lift) return vLift(ui.lift);
   if (ui.logEdit) return vLogEdit();
   let h =`<header class="head h-row"><div><p class="eyebrow">Siste 4 uker</p><h1>Fremgang</h1></div><button class="quick" data-a="free">+ Fri økt</button></header>`;
   if (!S.history.length) return h + `<p class="muted">Øktene du fullfører havner her, med vekt, reps og notater.</p>`;
@@ -6937,9 +7130,14 @@ function vLog(){
     (series[e.lift] = series[e.lift] || []).push(Math.max(...done.map(x => x.w)));
   }));
   const rows = Object.entries(series).filter(([,v]) => v.length > 1);
+  // Løft som er logget, men ikke står i kurvene (bare én økt, eller hjelpeøvelser): de nyeste først
+  const others = [...new Set(S.history.filter(x => !x.skipped && x.ex).flatMap(x => x.ex.filter(e => e.sets.some(y => y.d > 0)).map(e => e.lift)))].filter(l => !rows.some(([k]) => k === l));
   h += rows.length ? `<section class="box trend"><h2 class="sec" style="margin:2px 0 0">Toppvekt per økt</h2>${rows.map(([l,v]) => { const d = v[v.length-1] - v[0];
-      return `<div class="tr"><b>${liftName(l)}</b>${spark(v)}<span class="tr-kg">${fmt(v[v.length-1])}</span><span class="tr-d ${d > 0 ? 'ok-t' : d < 0 ? 'miss-t' : ''}">${d > 0 ? '+' : ''}${d ? fmt(d) : '±0'}</span></div>`; }).join('')}</section>`
+      return `<button class="tr tr-btn" data-a="lift:${l}" aria-label="${esc(liftName(l))}: ${fmt(v[v.length-1])} kg. Åpne løftet"><b>${liftName(l)}</b>${spark(v)}<span class="tr-kg">${fmt(v[v.length-1])}</span><span class="tr-d ${d > 0 ? 'ok-t' : d < 0 ? 'miss-t' : ''}">${d > 0 ? '+' : ''}${d ? fmt(d) : '±0'}</span>${chev}</button>`; }).join('')}
+      <p class="muted small">Trykk på et løft for kurve, rekorder og alle øktene.</p></section>`
                    : `<p class="muted small">Kurvene dukker opp når du har logget samme løft to ganger.</p>`;
+  if (others.length) h += `<details class="about"><summary>Alle løft (${others.length + rows.length})</summary><div class="plist">${others.map(l =>
+      `<button data-a="lift:${l}"><span><b>${esc(liftName(l))}</b></span>${chev}</button>`).join('')}</div></details>`;
   const mcCount = S.history.filter(x => x.metcon).length;
   h += `<h2 class="sec">Siste økter</h2>`;
   if (mcCount) h += `<div class="filt" role="group" aria-label="Filter">
@@ -8268,6 +8466,11 @@ function sxLoad(quiet){
         same = quiet && sig === SX.sig && SX.loaded && !SX.err;
         Object.assign(SX, {fr, sess, part, prop, chats, ps, sig, live: new Map(live.map(x => [x.user_id, x.state])), hidden: !!(pres[0] && pres[0].hidden)});
         sxSyncPlans();
+        // Metcons venner har delt i dag. Står øverst på I dag, så den tegnes på nytt hvis noe er nytt.
+        const wi = await wodInFetch().catch(() => SX.wodIn || []);
+        const wiNew = JSON.stringify(wi.map(m => m.id)) !== JSON.stringify((SX.wodIn || []).map(m => m.id));
+        SX.wodIn = wi;
+        if (wiNew && ui.tab === 'today' && !isTyping()) setTimeout(render, 0);
       }
       SX.loaded = true; SX.err = ''; SX.at = Date.now();
     } catch(e) {
@@ -8590,6 +8793,120 @@ function guestToday(){
     <p class="small">Du kjører samme økt: <b>${esc(s.plan.day)}</b>${miss.length ? '. Legg inn 1RM i ' + esc(listNo(miss.map(l => liftName(l).toLowerCase()))) + ' først, så regner appen ut vektene.' : ', med vekter ut fra dine makser.'}</p>
     <button class="btn sm" data-a="${miss.length ? 'sxgo' : 'sxstart'}:${s.id}">${miss.length ? 'Legg inn 1RM' : 'Start samme økt'}</button></section>`;
 }
+/* ---------- Del en metcon med de du trener med ----------
+   Metconen sendes som en vanlig melding i timechatten, en gruppe eller til en venn. Teksten er lesbar for alle,
+   også i pushvarselet, og appen kjenner den igjen på første linje: «Metcon til dagens økt: «Navn»», så resten er økta.
+   Mottakeren får et kort i chatten og øverst på I dag, med «Legg inn i dagens økt». Ingen endring i databasen.
+   Hva du har gjort med en delt metcon (lagt inn eller «Ikke nå»), ligger i S.wodSeen (meldings-id → dag). */
+const WOD_MSG = 'Metcon til dagens økt: ';
+function wodMsgBody(w){
+  const navn = String(w.navn || 'Metcon').replace(/[«»\n]/g, '').trim().slice(0, 60) || 'Metcon';
+  const head = WOD_MSG + '«' + navn + '»\n', room = 1000 - head.length;
+  let t = String(w.tekst || '').trim();
+  if (t.length > room) t = t.slice(0, room - 1).trimEnd() + '…';
+  return head + (t || navn);
+}
+function wodMsgParse(body){
+  const m = /^Metcon til dagens økt: «([^»\n]{1,60})»\n([\s\S]{1,1000})$/.exec(String(body || ''));
+  if (!m) return null;
+  const navn = m[1].trim(), tekst = m[2].trim(), cut = tekst.endsWith('…') ? tekst.slice(0, -1) : null;
+  // Alle har den samme øktbanken: finnes metconen der, brukes den, med hele teksten, format og minutter
+  const bw = (BANK || []).find(b => wodTitle(b) === navn && (b.x.trim() === tekst || (cut && b.x.startsWith(cut))));
+  return {navn, tekst: bw ? bw.x : tekst, bank: bw || null};
+}
+// Hvem du kan dele med: timer i dag du er med på (eieren og de påmeldte er med i chatten), grupper og venner
+function wodTargets(){
+  if (!auth || !SX.me) return [];
+  const now = Date.now(), out = [];
+  SX.chats.filter(c => c.kind === 'session' && c.s_start && dayDiff(c.s_start) === 0 && c.members.length > 1).forEach(c => {
+    const se = SX.sess.find(x => x.id === c.session_id);
+    if (se && (se.cancelled_at || sxEnd(se) < now)) return;
+    out.push({k: 'c:' + c.id, n: chatName(c), d: c.members.filter(m => m !== uid()).map(uname).join(', '), time: 1});
+  });
+  SX.chats.filter(c => c.kind === 'group').forEach(c => out.push({k: 'c:' + c.id, n: c.name, d: 'Gruppe · ' + c.members.length + ' med'}));
+  const dm = new Map(SX.chats.filter(c => c.kind === 'dm').map(c => [chatOther(c), c.id]));
+  sxFriendIds().forEach(f => out.push({k: dm.has(f) ? 'c:' + dm.get(f) : 'f:' + f, n: uname(f), d: SX.ppl[f] && SX.ppl[f].display_name || 'Venn'}));
+  return out;
+}
+function wodSharePanel(ctx){
+  const w = ckWod(ctx);
+  if (!ui.wsh || ui.wsh.ctx !== ctx || !w || ui.wsh.tekst !== w.tekst) return '';   // en ny metcon starter på nytt
+  if (!SX.loaded) return `<p class="small muted">Henter timer og venner …</p>`;
+  const ts = wodTargets(), sent = ui.wsh.sent || {};
+  if (!ts.length) return `<p class="small muted">Du har ingen timer i dag, grupper eller venner å dele med ennå. Legg ut en time eller lag en gruppe under Sammen.</p>`;
+  return `<div class="wsh"><p class="small"><b>Hvem skal få den?</b> De får den i chatten og øverst på I dag, og kan legge den inn i sin egen økt.</p>
+    <div class="plist">${ts.map(t => `<button data-a="wodsend:${ctx}:${t.k}"${sent[t.k] ? ' aria-disabled="true"' : ''}><span><b>${esc(t.n)}</b><small>${sent[t.k] ? 'Delt' : esc(t.d)}</small></span>${sent[t.k] ? '<i class="ok-t wsh-ok" aria-hidden="true">✓</i>' : chev}</button>`).join('')}</div>
+    <button class="link" data-a="wodsharex">Lukk</button></div>`;
+}
+async function wodSend(ctx, key){
+  const w = ckWod(ctx); if (!w || !(w.tekst || '').trim() || !auth) return;
+  ui.wsh = ui.wsh || {ctx, tekst: w.tekst}; ui.wsh.sent = ui.wsh.sent || {};
+  if (ui.wsh.sent[key] || ui.wsh.busy) return;
+  ui.wsh.busy = true;
+  try {
+    let cid = key.slice(2);
+    if (key[0] === 'f') cid = await rpc('chat_dm', {friend: cid});   // første melding til en venn: samtalen lages
+    await db('messages', '', {method:'POST', body:{conversation_id: cid, body: wodMsgBody(w)}});
+    ui.wsh.sent[key] = 1;
+    const t = wodTargets().find(x => x.k === key);
+    toast(t && t.time ? 'Metconen er delt i chatten på timen' : 'Metconen er delt' + (t ? ' med ' + t.n : ''));
+    if (key[0] === 'f') chatListRefresh();
+  } catch(e) { toast(sxErr(e)); }
+  finally { if (ui.wsh) ui.wsh.busy = false; render(); }
+}
+// Delte metcons fra i dag, fra andre. Hentes sammen med Sammen, bare fra samtaler med meldinger i dag.
+async function wodInFetch(){
+  const me = uid(), t0 = dayStart(Date.now()), cids = SX.chats.filter(c => c.last_at && Date.parse(c.last_at) >= +t0).map(c => c.id);
+  if (!cids.length) return [];
+  const rows = await db('messages', 'select=id,conversation_id,user_id,body,created_at&system=is.false&user_id=neq.' + me +
+    '&created_at=gte.' + encodeURIComponent(t0.toISOString()) + '&body=like.' + encodeURIComponent(WOD_MSG + '*') +
+    '&conversation_id=' + inList(cids) + '&order=id.desc&limit=10');
+  return rows.map(m => Object.assign({}, m, {wod: wodMsgParse(m.body)})).filter(m => m.wod);
+}
+const wodSeen = id => !!(S.wodSeen && S.wodSeen[id]);
+function wodMark(id){
+  const t = day0(Date.now());
+  S.wodSeen = Object.fromEntries(Object.entries(S.wodSeen || {}).filter(([, d]) => d >= t - 2 * 864e5));   // rydd bort gamle
+  S.wodSeen[id] = t; save();
+}
+const wodInDraft = w => { const d = S.draft && S.draft.wod; return !!(d && d.tekst && d.tekst.trim() === w.tekst.trim()); };
+// Øverst på I dag: «@kari delte en metcon til dagens økt»
+function wodInToday(){
+  if (!auth || !SX.loaded) return '';
+  const list = (SX.wodIn || []).filter(m => !wodSeen(m.id) && !wodInDraft(m.wod) && dayDiff(m.created_at) === 0).slice(0, 2);
+  return list.map(m => `<section class="box wodin"><span class="lbl">${esc(uname(m.user_id))} delte en metcon</span>
+      <p><b>${esc(m.wod.navn)}</b></p>
+      <details><summary>Vis metconen</summary><pre class="wodtxt">${esc(m.wod.tekst)}</pre></details>
+      ${ui.confirm === 'wodget:' + m.id ? `<p class="small">Du har et resultat på «${esc(S.draft.wod.navn)}». Vil du bytte den ut?</p>
+      <div class="row"><button class="btn sm" data-a="wodget:${m.id}:ja">Ja, bytt</button><button class="btn ghost sm" data-a="wodgetx">Nei</button></div>`
+      : `<div class="row"><button class="btn sm" data-a="wodget:${m.id}">Legg inn i økta</button><button class="btn ghost sm" data-a="wodno:${m.id}">Ikke nå</button></div>`}
+    </section>`).join('');
+}
+// Legg en delt metcon inn i dagens økt. Uten program blir det en fri økt med metconen.
+function wodTake(m, sure){
+  const w = m.wod, bw = w.bank;
+  const pick = {id: bw ? bw.i : 'delt-' + m.id, navn: w.navn, tekst: w.tekst, resultat: '', pick: 1};
+  const guess = {type: mcGuess(w.tekst + ' ' + w.navn), min: bw && bw.m || ''};
+  ui.tab = 'today'; ui.detail = null; ui.bank = false; ui.wod = null;
+  if (S.active && !S.draft && !ui.free) render();   // bygger dagens økt
+  if (S.draft && !ui.free) {
+    const d = S.draft;
+    if (wodInDraft(w)) { wodMark(m.id); render(); toast('Metconen er allerede i økta'); return; }
+    if (d.wod && (d.wod.resultat || '').trim() && !sure) { ui.confirm = 'wodget:' + m.id; render(); return; }
+    const was = d.wod && d.wod.navn;
+    d.wod = pick; d.metcon = true;
+    d.mc = Object.assign(guess, d.mc && d.mc.min && !d.mc.auto ? d.mc : {});
+    if (d.off) delete d.off.mc;
+    if (ui.after && ui.after.k === d.started) ui.after.mc = true;
+    ui.confirm = null; wodMark(m.id); render();
+    toast('«' + w.navn + '» er lagt inn i dagens økt' + (was ? ' i stedet for «' + was + '»' : ''));
+  } else {
+    Object.assign(ui, {free: true, freeWod: pick, freeMc: true, freeMcData: guess, confirm: null});
+    wodMark(m.id); render(); toTop(); toast('«' + w.navn + '» er klar som fri økt');
+  }
+}
+const wodMsgById = id => (SX.wodIn || []).concat(CH.msgs.map(x => Object.assign({}, x, {wod: wodMsgParse(x.body)}))).find(x => String(x.id) === String(id) && x.wod);
+
 // Det som er lagt til på økta: kondisjonsdelen i ATHX, Pete Plan, metcon og notat
 function myExtras(x){
   const out = [];
@@ -9062,7 +9379,10 @@ function chatMsgsHTML(){
     const me = m.user_id === uid();
     if (!prev || prev.user_id !== m.user_id || Date.parse(m.created_at) - Date.parse(prev.created_at) > 10 * 6e4)
       h += `<p class="ch-who${me ? ' me' : ''}">${me || dm ? '' : uname(m.user_id) + ' · '}${hm(m.created_at)}</p>`;
-    h += `<div class="ch-msg${me ? ' me' : ''}">${esc(m.body)}</div>`;
+    const wd = wodMsgParse(m.body);
+    h += wd ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du delte en metcon' : 'Metcon til dagens økt'}</span><b>${esc(wd.navn)}</b>
+        <pre class="wodtxt">${esc(wd.tekst)}</pre>${me ? '' : wodInDraft(wd) ? '<small>Er i dagens økt</small>' : `<button class="btn sm" data-a="wodget:${m.id}">Legg inn i dagens økt</button>`}</div>`
+      : `<div class="ch-msg${me ? ' me' : ''}">${esc(m.body)}</div>`;
     prev = m;
   }
   return h + (CH.err ? `<p class="small warn-t">${esc(CH.err)}</p>` : '');
@@ -9290,12 +9610,16 @@ document.addEventListener('click', ev => {
   const [a, ...r] = b.dataset.a.split(':');
   switch (a) {
     case 'tab': if (ui.tab === 'together' && r[0] !== 'together') sxPing(false);
+      ui.lift = null;
       ui.tab = r[0]; ui.detail = null; ui.stack = []; ui.plan = null; ui.confirm = null; ui.free = false; ui.bank = false; ui.wod = null; ui.logEdit = null;
       if (r[0] === 'together') { ui.sxView = 'list'; sxOpen(); }
       render(); toTop(); break;
     // Undersider i Plan: Tilbake går dit du kom fra (planen, biblioteket eller guiden)
     case 'open': case 'go': if (r[0] !== 'settings') ui.tab = 'plan'; (ui.stack = ui.stack || []).push(ui.detail); ui.detail = r[0]; ui.confirm = null; render(); toTop(); break;
-    case 'back': ui.detail = (ui.stack || []).pop() || null; ui.confirm = null; render(); toTop(); break;
+    case 'back': { const d = (ui.stack || []).pop();
+      // Åpnet fra kort start: Tilbake går til forslaget på I dag
+      if (d === 'ks') { ui.detail = null; ui.tab = 'today'; } else ui.detail = d || null;
+      ui.confirm = null; render(); toTop(); break; }
     case 'activate': activate(r[0]); break;
     case 'startmode': ui.start = {id: r[0], mode: r[1]}; render(); break;
     case 'hycfg': {
@@ -9410,6 +9734,18 @@ document.addEventListener('click', ev => {
     case 'skipdl':
       S.active.skipDl = Object.assign({}, S.active.skipDl, {[r[0]]: true});
       S.draft = null; save(); render(); toTop(); toast('Lett uke hoppet over. Du kjører én uke til.'); break;
+    case 'ks': ksDo(r); break;
+    case 'lift': ui.lift = r[0]; ui.liftN = 20; render(); toTop(); break;
+    case 'liftx': ui.lift = null; render(); toTop(); break;
+    case 'liftper': ui.liftPer = r[0]; render(); break;
+    case 'liftmore': ui.liftN = (ui.liftN || 20) + 40; render(); break;
+    case 'wodshare': { const w = ckWod(r[0]); ui.wsh = ui.wsh && ui.wsh.ctx === r[0] && w && ui.wsh.tekst === w.tekst ? null : {ctx: r[0], tekst: w && w.tekst}; } if (ui.wsh && auth && !SX.loaded) sxLoad(true).finally(render); render(); break;
+    case 'wodsharex': ui.wsh = null; render(); break;
+    case 'wodsend': wodSend(r[0], r.slice(1).join(':')); break;
+    case 'wodget': { const m = wodMsgById(r[0]); if (m) wodTake(m, r[1] === 'ja'); else toast('Fant ikke metconen'); break; }
+    case 'wodno': wodMark(r[0]); render(); break;
+    case 'wodgetx': ui.confirm = null; render(); break;
+    case 'ksopen': ui.tab = 'plan'; ui.stack = ['ks']; ui.detail = r[0]; ui.confirm = null; render(); toTop(); break;
     case 'guide': (ui.stack = ui.stack || []).push(ui.detail); ui.detail = 'guide'; render(); toTop(); break;
     case 'free': ui.tab = 'today'; ui.free = true; ui.freeNote = ui.freeNote || ''; render(); toTop(); break;
     case 'freecancel': ui.free = false; render(); break;
