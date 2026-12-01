@@ -1166,7 +1166,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 131;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 132;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -2430,6 +2430,26 @@ function buildHh(p, a){
     mcPlan: '20–30 min på RPE ' + D.rpe + '\n' + D.mc,
     metcon: true, mc: {type: mcGuess(D.mc), min: 25, rpe: null, auto: 1}, started: Date.now()};
 }
+// Alle settene har minst så mange reps som målet, og siste sett har mer vekt enn planen eller flere reps enn målet
+const hhBeat = (e, plan) => { const last = e.sets.filter(x => x.d > 0).pop();
+  return !!last && e.sets.every(x => x.d != null && x.d >= x.t) && (last.w > plan + 0.01 || last.d > last.t); };
+/* Engangsretting (versjon 132): vektene som ble regnet ut før 10RM kunne gå opp midt i en blokk.
+   Ser på siste økt i blokka med hver øvelse. Slo du planen der, går 10RM opp nå, og en økt du ikke har begynt på, bygges på nytt. */
+function hhRepair(p, a){
+  if (a.hhFix) return false;
+  a.hhFix = 132;
+  const blk = hhPos(a.idx).b, mine = S.history.filter(h => !h.skipped && h.programId === p.id && h.idx != null && h.idx < a.idx && hhPos(h.idx).b === blk && (!a.startedAt || h.date >= a.startedAt));
+  let up = false;
+  HH_DAYS.forEach(D => D.ex.forEach(L => {
+    if (L === 'hangclean' || !(a.rm && a.rm[L] > 0)) return;
+    const h = mine.find(x => x.ex.some(e => e.lift === L && e.sets.some(y => y.d > 0)));   // nyeste først
+    if (!h) return;
+    const e = h.ex.find(x => x.lift === L), [reps, pct] = HH_WEEKS[hhPos(h.idx).w], last = e.sets.filter(x => x.d > 0).pop();
+    const rm = a.rm[L], plan = Math.max(LIFTS[L] && LIFTS[L].bar ? BAR() : 0, rW(L, rm * pct / 100)), est = Math.round(hhEst(last.w, last.d, reps, pct) * 2) / 2;
+    if (hhBeat(e, plan) && est > rm) { a.rm[L] = est; a.est = a.est || {}; a.est[L] = Math.max(a.est[L] || 0, est); up = true; }
+  }));
+  return up;
+}
 function progressHh(p, a, s){
   const pos = hhPos(a.idx), nx = hhPos(a.idx + 1), notes = [];
   a.rm = a.rm || {}; a.est = a.est || {};
@@ -2456,6 +2476,10 @@ function progressHh(p, a, s){
       if (!(rm > 0)) { a.rm[e.lift] = est; notes.push({name, text: '10RM anslått til ' + fmt(est) + ' kg. Vektene framover regnes ut fra det.', kind: 'up'}); }
       // Måtte du ta av vekt, var planen for tung: 10RM går ned med en gang, ikke først etter blokka
       else if (last.w < plan && est < rm) { a.rm[e.lift] = est; notes.push({name, text: 'Du tok av vekt, så 10RM går ned fra ' + fmt(rm) + ' til ' + fmt(est) + ' kg. Vektene framover regnes ut fra det.', kind: 'down'}); }
+      // Slo du planen (mer vekt eller flere reps, og alle repsene i alle settene), går 10RM opp med en gang.
+      // Før versjon 132 ventet økningen til etter uke 4 og 8, så 25 kg × 12 kunne bli 22,5 kg × 10 uka etter.
+      // Bare mer vekt eller flere reps teller, ikke avrundingen av planvekta, så 10RM ikke kryper av seg selv.
+      else if (hhBeat(e, plan) && est > rm) { a.rm[e.lift] = est; notes.push({name, text: fmt(last.w) + ' kg × ' + last.d + ' er mer enn planen (' + fmt(plan) + ' kg × ' + last.t + '), så 10RM går opp fra ' + fmt(rm) + ' til ' + fmt(est) + ' kg. Vektene framover regnes ut fra det.', kind: 'up'}); }
     }
   });
   if (a.idx + 1 < (p.total || 0)) {
@@ -6553,6 +6577,8 @@ function vToday(){
   const p = g ? {name: 'Engangsøkt', prog: 'guest'} : prog(S.active.programId);
   // ATHX følger kalenderen. En økt du ikke har begynt på, byttes når uka er over.
   if (p.prog === 'athx' && !(S.draft && S.draft.ex.some(e => e.sets.some(x => x.d != null))) && axSync(S.active)) { S.draft = null; save(); }
+  // Hybrid Hypertrophy: engangsretting av 10RM etter versjon 132. En økt du ikke har begynt på, bygges på nytt med de nye vektene.
+  if (p.prog === 'hh' && !g && hhRepair(p, S.active)) { if (S.draft && !S.draft.go && !S.draft.ex.some(e => e.sets.some(x => x.d != null))) S.draft = null; save(); }
   const tot = g ? 0 : totalOf(p, S.active), over = tot && S.active.idx >= tot && !S.draft;
   // Faste ukedager: en økt du ikke har begynt på, følger kalenderen. Har dagen den var satt opp for gått, bygges den på nytt.
   if (p.prog === 'user' && p.user.sched.mode === 'week' && !g) {

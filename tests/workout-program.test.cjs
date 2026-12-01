@@ -879,9 +879,9 @@ test('Hybrid Hypertrophy: 10RM står når du følger planen, går opp med flere 
   // Planen: 4 × 12 på 80 kg
   let r=one([{t:12,w:80,d:12},{t:12,w:80,d:12},{t:12,w:80,d:12},{t:12,w:80,d:12}]);
   assert.equal(r.rm,100);assert.equal(r.est,100);
-  // To reps ekstra i siste sett: høyere anslag, som brukes etter blokka
+  // To reps ekstra i siste sett: planen er slått, så 10RM går opp med en gang (fra versjon 132, før ventet det til etter blokka)
   r=one([{t:12,w:80,d:12},{t:12,w:80,d:12},{t:12,w:80,d:12},{t:12,w:80,d:14}]);
-  assert.equal(r.rm,100);assert.ok(r.est>100);
+  assert.ok(r.est>100);assert.equal(r.rm,r.est);assert.match(r.notes.map(n=>n.text).join(' '),/80 kg × 14 er mer enn planen \(80 kg × 12\), så 10RM går opp fra 100/);
   // 90 kg i første sett, så ned til 75: 10RM går ned med en gang
   r=one([{t:12,w:90,d:12},{t:12,w:75,d:12},{t:12,w:75,d:12},{t:12,w:75,d:12}]);
   assert.equal(r.rm,93.5);assert.match(r.notes.map(n=>n.text).join(' '),/Du tok av vekt, så 10RM går ned fra 100 til 93,5 kg/);
