@@ -1031,6 +1031,13 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .today-ex{padding:0;gap:0;scroll-margin-top:12px;overflow-anchor:none;overflow:hidden}
 .today-ex .ex-head{align-items:center;padding:14px 16px 12px;gap:8px}
 .today-ex-title{flex:1;min-width:0}
+.today-ex .ex-head .tag.grp,.tag.grp{display:inline-block;width:auto;background:var(--accent);color:var(--accent-ink);padding:2px 8px;border-radius:4px;font-weight:600;margin:4px 0 2px}
+.pe-ex.linked{margin-left:14px;border-left:3px solid var(--accent)}
+.ex-grp{display:grid;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.ex-add-f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+.ex-add-f2 select{width:100%;background:var(--iron);border:1px solid var(--line);border-radius:3px;color:var(--chalk);font:500 16px var(--face);padding:10px 8px}
+.ex-tempo{margin-top:2px}
+.chip.sub{border-style:dashed}
 .ex-name{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-decoration-color:var(--rule, var(--line));text-decoration-thickness:1px;text-underline-offset:4px}
 .ex-name svg{width:.8em;height:.8em;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
 .today-ex .ex-head h2{font-size:22px;overflow-wrap:anywhere}
@@ -1178,7 +1185,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 134;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 135;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -4566,10 +4573,14 @@ function buildUser(p, a){
   const ex = d.ex.map(e => {
     const k = ukey(e), R = RULES[e.rule] || RULES.fixed, st = a.lifts[k] || (a.lifts[k] = {w: userGuess(a, e), fails: 0});
     let sets = R.sets ? R.sets(e, st, uw) : mk(e.sets, R.reps(e, st), st.w), tag = R.tag ? R.tag(e, st, uw) : R.range ? e.reps + '–' + e.hi + ' reps' : '';
-    // Lett uke: halvparten av settene og 10 % lettere. Bølge har sin egen lette uke.
+    // Lett uke: halvparten av settene og 10 % lettere. Bølge har sin egen lette uke. Settypen hviler også den uka.
+    const sty = !R.scheme && ST[e.st] && e.st !== 'normal' && !(light && !R.light) ? e.st : null;
     if (light && !R.light) { sets = sets.slice(0, Math.ceil(sets.length / 2)).map(x => Object.assign(x, {w: x.w > 0 ? Math.max(minW(e.lift), r25(x.w * .9)) : x.w})); tag = 'Lett uke'; }
-    return {key: k, lift: e.lift, slot: e.lift, tag, rest: e.rest || 120, adj: R.adj || undefined, sets};
+    else if (sty) sets = applySt(sty, e.lift, sets);
+    return Object.assign({key: k, lift: e.lift, slot: e.lift, tag, rest: e.rest || 120, adj: R.adj || undefined, sets}, sty ? {st: sty} : {}, e.tempo ? {tempo: e.tempo} : {});
   });
+  // Supersett: en øvelse med link tas sammen med øvelsen over (to eller flere på rad blir trisett eller kjempesett)
+  ex.forEach((x, i) => { if (i && d.ex[i].link) x.grp = ex[i - 1].grp || (ex[i - 1].grp = 'u' + di + '.' + (i - 1)); });
   return {programId: p.id, day: esc(d.name), sub, ex, started: Date.now(), calT, uw, light};
 }
 function progressUser(p, a, s){
@@ -4579,9 +4590,11 @@ function progressUser(p, a, s){
     seen.add(x.key);
     const e = defs.find(d => ukey(d) === x.key); if (!e) return;
     a.lifts = a.lifts || {};
-    const R = RULES[e.rule] || RULES.fixed, st = a.lifts[x.key] || (a.lifts[x.key] = {w: x.sets[0].w, fails: 0}), hit = x.sets.every(y => y.d != null && y.d >= y.t);
+    // Settypen: progresjonen ser kjernesettene (toppsettet, siste sett i pyramiden, aktiveringssettet, alle uten dropp)
+    const xc = x.st ? Object.assign({}, x, {sets: stCore(x.st, x.sets)}) : x;
+    const R = RULES[e.rule] || RULES.fixed, st = a.lifts[x.key] || (a.lifts[x.key] = {w: xc.sets[0].w, fails: 0}), hit = xc.sets.every(y => y.d != null && y.d >= y.t);
     if (s.light && !R.light) { notes.push({name: liftName(x.lift), text:'Lett uke. Vekta står på ' + fmt(st.w) + ' kg', kind:'same'}); return; }
-    notes.push(Object.assign({name: liftName(x.lift)}, R.next(e, st, x, hit, uw)));
+    notes.push(Object.assign({name: liftName(x.lift)}, R.next(e, st, xc, hit, uw)));
   });
   userAdvance(p, a, s);
   return notes;
@@ -4629,10 +4642,12 @@ function cleanProg(o){
   const days = o.days.map((d, i) => ({name: str(d && d.name, 30) || 'Økt ' + 'ABCDEFG'[i],
     ex: (d && Array.isArray(d.ex) ? d.ex : []).slice(0, 15).filter(e => e && keyOk(e.lift) && (BASE_LIFTS.has(e.lift) || lifts[e.lift] || LIFTS[e.lift])).map(e => {
       const rule = RULES[e.rule] ? e.rule : 'fixed', reps = Math.round(num(e.reps, 1, 50, 5));
-      return {lift: e.lift, sets: Math.round(num(e.sets, 1, 15, 3)), reps, hi: Math.round(num(e.hi, reps + 1, 60, reps + 4)), rule,
-        inc: Math.round(num(e.inc, 0, 20, 2.5) * 100) / 100, rest: Math.round(num(e.rest, 0, 600, 120))};
+      return Object.assign({lift: e.lift, sets: Math.round(num(e.sets, 1, 15, 3)), reps, hi: Math.round(num(e.hi, reps + 1, 60, reps + 4)), rule,
+        inc: Math.round(num(e.inc, 0, 20, 2.5) * 100) / 100, rest: Math.round(num(e.rest, 0, 600, 120))},
+        ST[e.st] && e.st !== 'normal' ? {st: e.st} : {}, e.link === true ? {link: true} : {}, str(e.tempo, 24) ? {tempo: str(e.tempo, 24)} : {});
     })}));
   if (days.some(d => !d.ex.length)) return null;
+  days.forEach(d => { if (d.ex[0]) delete d.ex[0].link; });   // den første øvelsen har ingen over seg
   const s = o.sched && typeof o.sched === 'object' ? o.sched : {};
   const wd = Array.from({length: 7}, (_, i) => { const v = Array.isArray(s.wd) ? s.wd[i] : null; return Number.isInteger(v) && v >= 0 && v < days.length ? v : null; });
   const mode = s.mode === 'week' && wd.some(x => x != null) ? 'week' : 'rot';
@@ -4682,8 +4697,9 @@ function vProgEdit(){
   const step = (a, v, lbl) => `<span class="pe-step" role="group" aria-label="${lbl}"><button class="step" data-a="${a}:-1" aria-label="${lbl}: én mindre">−</button><b>${v}</b><button class="step" data-a="${a}:1" aria-label="${lbl}: én mer">+</button></span>`;
   const exRow = (e, di, ei) => {
     const R = RULES[e.rule], k = di + ':' + ei, open = P.open === k, own = String(e.lift).startsWith('c_');
-    const sum = exLine(e) + ' · ' + R.n + (R.inc ? ' +' + fmt(e.inc) + ' kg' : '') + ' · ' + mmss(e.rest) + ' pause';
-    if (!open) return `<button class="pe-ex" data-a="pe:exopen:${k}" aria-expanded="false"><b>${esc(liftName(e.lift))}</b><small>${esc(sum)}</small></button>`;
+    const prev = ei ? d.days[di].ex[ei - 1] : null, sty = !R.scheme && ST[e.st] && e.st !== 'normal' ? ST[e.st].n : '';
+    const sum = (e.link && prev ? 'Supersett med ' + liftName(prev.lift).toLowerCase() + ' · ' : '') + exLine(e) + ' · ' + R.n + (R.inc ? ' +' + fmt(e.inc) + ' kg' : '') + (sty ? ' · ' + sty : '') + (e.tempo ? ' · tempo ' + e.tempo : '') + ' · ' + mmss(e.rest) + ' pause';
+    if (!open) return `<button class="pe-ex${e.link && prev ? ' linked' : ''}" data-a="pe:exopen:${k}" aria-expanded="false"><b>${esc(liftName(e.lift))}</b><small>${esc(sum)}</small></button>`;
     return `<div class="pe-ex open"><button class="pe-ex-h" data-a="pe:exopen:${k}" aria-expanded="true"><b>${esc(liftName(e.lift))}</b><small>${esc(sum)}</small></button>
       ${R.scheme ? '' : `<div class="pe-f"><span>Sett</span>${step('pe:sets:' + k, e.sets, 'Sett')}</div>
       <div class="pe-f"><span>${R.range ? 'Reps fra' : 'Reps'}</span>${step('pe:reps:' + k, e.reps, R.range ? 'Reps fra' : 'Reps')}</div>`}
@@ -4692,7 +4708,13 @@ function vProgEdit(){
         `<button data-a="pe:rule:${k}:${r}" aria-pressed="${e.rule === r}">${RULES[r].n}</button>`).join('')}</div><small class="muted">${R.d}</small></div>
       ${R.inc ? `<div class="pe-f col"><span>${R.scheme ? 'Økning per syklus' : 'Økning'}</span><div class="seg" role="group" aria-label="Økning">${INC_OPTS.map(v =>
         `<button data-a="pe:inc:${k}:${v}" aria-pressed="${e.inc === v}">+${fmt(v)} kg</button>`).join('')}</div></div>` : ''}
-      <div class="pe-f col"><span>Pause</span><div class="seg wrap" role="group" aria-label="Pause">${REST_OPTS.map(v =>
+      ${R.scheme ? '' : `<div class="pe-f col"><span>Settype</span><div class="seg wrap" role="group" aria-label="Settype">${ST_ORDER.map(t =>
+        `<button data-a="pe:st:${k}:${t}" aria-pressed="${(e.st || 'normal') === t}">${ST[t].n}</button>`).join('')}</div><small class="muted">${ST[e.st || 'normal'].d}</small></div>`}
+      <div class="pe-f col"><label for="peTempo-${di}-${ei}">Tempo eller pause-reps <small class="muted">(valgfritt)</small></label>
+        <input id="peTempo-${di}-${ei}" class="txt" type="text" maxlength="24" data-pe="tempo:${di}:${ei}" value="${esc(e.tempo || '')}" placeholder="For eksempel 3-1-1-0 eller 2 s pause nede" autocomplete="off"></div>
+      ${prev ? `<label class="chk"><input type="checkbox" data-pelink="${di}:${ei}"${e.link ? ' checked' : ''}> Supersett med ${esc(liftName(prev.lift).toLowerCase())} (øvelsen over)</label>
+        <small class="muted">Settene tas vekselvis, med 15 sekunder mellom øvelsene og full pause etter runden. Kobler du flere på rad, blir det trisett eller kjempesett.</small>` : ''}
+      <div class="pe-f col"><span>Pause${e.link || (d.days[di].ex[ei + 1] || {}).link ? ' etter runden (den lengste i gruppen brukes)' : ''}</span><div class="seg wrap" role="group" aria-label="Pause">${REST_OPTS.map(v =>
         `<button data-a="pe:rest:${k}:${v}" aria-pressed="${e.rest === v}">${mmss(v)}</button>`).join('')}</div></div>
       ${own ? `<label class="chk small"><input type="checkbox" data-pebar="${esc(e.lift)}"${LIFTS[e.lift] && LIFTS[e.lift].bar ? ' checked' : ''}> Vanlig stang (viser skiver per side)</label>` : ''}
       <div class="row pe-acts"><button class="btn ghost sm" data-a="pe:exup:${k}"${ei ? '' : ' disabled'} aria-label="Flytt opp">↑</button>
@@ -4762,10 +4784,11 @@ function peAct(r){
     case 'hi': { const e = ex(); e.hi = Math.min(60, Math.max(e.reps + 1, e.hi + +r[3])); break; }
     case 'rule': { const e = ex(); if (RULES[r[3]]) e.rule = r[3]; clampHi(e); break; }
     case 'inc': ex().inc = +r[3]; break;
+    case 'st': { const e = ex(); if (ST[r[3]] && r[3] !== 'normal') e.st = r[3]; else delete e.st; break; }
     case 'rest': ex().rest = +r[3]; break;
     case 'exup': case 'exdown': { const list = d.days[+r[1]].ex, i = +r[2], j = cmd === 'exup' ? i - 1 : i + 1; if (j < 0 || j >= list.length) return;
-      [list[i], list[j]] = [list[j], list[i]]; P.open = r[1] + ':' + j; break; }
-    case 'exdel': d.days[+r[1]].ex.splice(+r[2], 1); P.open = null; break;
+      [list[i], list[j]] = [list[j], list[i]]; P.open = r[1] + ':' + j; if (list[0]) delete list[0].link; break; }
+    case 'exdel': d.days[+r[1]].ex.splice(+r[2], 1); P.open = null; if (d.days[+r[1]].ex[0]) delete d.days[+r[1]].ex[0].link; break;
     case 'save': return peSave();
     case 'del': return peDelete(r[1]);
   }
@@ -5313,13 +5336,16 @@ function exAddDef(T){
   const e = last && last.ex.find(x => x.lift === T && !x.rm), w = lastW(T);
   return {n: e ? e.sets.length : 3, r: e ? e.sets[0].t : 10, w: w != null ? w : LIFTS[T].bw ? 0 : LIFTS[T].bar ? BAR() : null};
 }
-function exAdd(T, n, r, W){
+// gi: øvelsen den skal tas i supersett med (−1 for ingen). st: settype (se ST).
+function exAdd(T, n, r, W, gi = -1, st = 'normal'){
   const s = S.draft; if (!s || !LIFTS[T] || exUsed(s).has(T)) return;
   const o = Math.max(-1, ...s.ex.concat(s.rmEx || []).map((x, i) => x.o != null ? x.o : i)) + 1;
-  s.ex.push({key: 'add.' + T, lift: T, slot: T, added: true, tag: 'Lagt til i dag', rest: LIFTS[T].bar ? 120 : 90, adj: true, o,
-    wu: 'short', sets: mk(n, r, Math.max(LIFTS[T].bar ? BAR() : 0, W))});
+  s.ex.push(Object.assign({key: 'add.' + T, lift: T, slot: T, added: true, tag: 'Lagt til i dag', rest: LIFTS[T].bar ? 120 : 90, adj: true, o,
+    wu: gi >= 0 ? null : 'short', sets: applySt(st, T, mk(n, r, Math.max(LIFTS[T].bar ? BAR() : 0, W)))}, st !== 'normal' ? {st} : {}));
+  const partner = gi >= 0 && s.ex[gi] ? s.ex[gi] : null;
+  if (partner) grpJoin(s, s.ex.length - 1, gi);
   ui.exAdd = null; ui.exOpen = {}; ui.fresh = null; save(); render();
-  toast(liftName(T) + ' er lagt til i dagens økt');
+  toast(liftName(T) + ' er lagt til i dagens økt' + (partner ? ', i supersett med ' + liftName(partner.lift).toLowerCase() : ''));
 }
 function exAddBox(s){
   const T = ui.exAdd.T;
@@ -5331,6 +5357,11 @@ function exAddBox(s){
         <div><label for="exAddN" class="small">Sett</label><span class="inp"><input id="exAddN" class="sm" type="text" inputmode="numeric" value="${d.n}"></span></div>
         <div><label for="exAddR" class="small">Reps</label><span class="inp"><input id="exAddR" class="sm" type="text" inputmode="numeric" value="${d.r}"></span></div>
         <div><label for="exAddW" class="small">Vekt</label><span class="inp"><input id="exAddW" type="text" inputmode="decimal" value="${d.w == null ? '' : fmt(d.w)}" placeholder="kg">kg</span></div>
+      </div>
+      <div class="ex-add-f2">
+        <div><label for="exAddSt" class="small">Settype</label><select id="exAddSt">${ST_ORDER.map(k => `<option value="${k}">${ST[k].n}</option>`).join('')}</select></div>
+        ${s.ex.some(x => x.sets.some(y => y.d == null)) ? `<div><label for="exAddG" class="small">Supersett med</label><select id="exAddG"><option value="">Ingen</option>${s.ex.map((x, j) => x.sets.some(y => y.d == null)
+          ? `<option value="${j}">${esc(liftName(x.lift))}${grpLabel(s, x) ? ' (' + esc(grpLabel(s, x)) + ')' : ''}</option>` : '').join('')}</select></div>` : ''}
       </div>
       <p class="small muted">Gjelder bare i dag. Programmet ditt endres ikke.</p>
       <div class="row"><button class="btn sm" data-a="exaddgo">Legg til</button><button class="btn ghost sm" data-a="exaddx">Avbryt</button></div></section>`;
@@ -6295,12 +6326,96 @@ function vFree(){
     <button class="btn" data-a="freesave">Lagre fri økt</button>`;
 }
 
+/* ---------- Supersett, trisett og kjempesett ----------
+   Øvelser med samme e.grp tas runde for runde: ett sett i hver, så neste runde. Mellom øvelsene er det 15 sekunder
+   til å bytte (GRP_SWITCH, ikke skalert), og etter runden full pause, den lengste av øvelsenes pauser.
+   Øvelsene i en gruppe står etter hverandre i s.ex. Progresjonen går per øvelse som før, så gruppen endrer ingen vekter.
+   I egne programmer kobles en øvelse til den over (link i programmet). I dagens økt kobles de under «Endre øvelse»
+   eller når du legger til en øvelse. Det gjelder da bare i dag. */
+const GRP_SWITCH = 15;
+const grpOf = (s, e) => e && e.grp ? s.ex.filter(x => x.grp === e.grp) : [];
+const grpName = n => n === 2 ? 'Supersett' : n === 3 ? 'Trisett' : 'Kjempesett';
+// Hovedsettene teller runder. Dropp og myo-minisett hører til settet før.
+const mainDone = e => e.sets.filter(x => x.d != null && !x.sub).length;
+function grpLabel(s, e){
+  const m = grpOf(s, e); if (m.length < 2) return '';
+  const ids = [...new Set(s.ex.filter(x => grpOf(s, x).length > 1).map(x => x.grp))];
+  return grpName(m.length) + ' ' + ('ABCDEFG'[ids.indexOf(e.grp)] || '') + (m.indexOf(e) + 1);
+}
+// Koble øvelse ei til gruppen til øvelse ti (eller lag en ny gruppe). ei flyttes til rett etter den siste i gruppen.
+function grpJoin(s, ei, ti){
+  const e = s.ex[ei], t = s.ex[ti]; if (!e || !t || e === t) return;
+  const g = t.grp || ('g' + Date.now().toString(36) + ti);
+  t.grp = g; e.grp = g;
+  s.ex.splice(ei, 1);
+  let at = -1; s.ex.forEach((x, i) => { if (x.grp === g && x !== e) at = i; });
+  s.ex.splice(at + 1, 0, e);
+}
+function grpLeave(s, ei){
+  const e = s.ex[ei]; if (!e || !e.grp) return;
+  const g = e.grp, m = s.ex.filter(x => x.grp === g); delete e.grp;
+  // Står øvelsen midt i gruppen, flyttes den etter gruppen. Er det bare én igjen, er det ingen gruppe lenger.
+  const rest = m.filter(x => x !== e);
+  if (rest.length) { s.ex.splice(ei, 1); let at = -1; s.ex.forEach((x, i) => { if (x.grp === g) at = i; }); s.ex.splice(at + 1, 0, e); }
+  if (rest.length === 1) delete rest[0].grp;
+}
+
+/* ---------- Settyper ----------
+   Valg per øvelse i egne programmer og for øvelser du legger til i dag (e.st). Settene bygges av regelen som før,
+   og settypen former dem. Progresjonen ser bare kjernesettene (stCore), så dropp, minisett og backoff ikke gir bom.
+   Tempo eller pause-reps er en egen tekst (e.tempo) som står på øvelsen. */
+const ST = {
+  normal: {n: 'Vanlige sett', d: 'Alle settene med samme vekt og reps.'},
+  amrap: {n: 'AMRAP i siste sett', d: 'Siste sett tar du så mange reps du klarer, minst målet.'},
+  top: {n: 'Toppsett + backoff', d: 'Første sett er det tunge. Resten er backoff-sett 10 % lettere med samme reps. Progresjonen følger toppsettet.'},
+  drop: {n: 'Dropsett', d: 'Etter siste sett går du rett ned 20 % i vekt, så 20 % til, uten pause, og tar så mange reps du klarer.'},
+  myo: {n: 'Myo-reps', d: 'Et aktiveringssett nær failure, så minisett på 3–5 reps med 20 sekunders pause. Antall sett er aktiveringssettet pluss minisettene.'},
+  pyr: {n: 'Pyramide', d: 'Vekta går opp og repsene ned for hvert sett, 5 % og 2 reps om gangen. Siste sett er arbeidsvekta. Progresjonen følger siste sett.'}
+};
+const ST_ORDER = ['normal', 'amrap', 'top', 'drop', 'myo', 'pyr'];
+function applySt(st, L, sets){
+  if (!st || st === 'normal' || !ST[st] || !sets.length) return sets;
+  const n = sets.length, W = sets[0].w, r = sets[0].t, rw = v => W > 0 ? Math.max(minW(L), rW(L, v)) : W;
+  if (st === 'amrap') { sets[n - 1].am = true; return sets; }
+  if (st === 'top') return sets.map((x, i) => i ? Object.assign(x, {w: rw(W * .9)}) : x);
+  if (st === 'pyr') return sets.map((x, i) => { const k = n - 1 - i; return Object.assign(x, {t: x.t + 2 * k, w: k ? rw(W * (1 - .05 * k)) : W}); });
+  if (st === 'drop') return sets.concat([.8, .6].map((f, i) => ({t: Math.max(1, Math.round(r * (i ? .4 : .6))), w: rw(W * f), am: true, d: null, sub: 'drop', rs: 0})));
+  if (st === 'myo') return [sets[0]].concat(sets.slice(1).map(x => Object.assign(x, {t: Math.max(3, Math.min(5, Math.round(r / 4))), sub: 'myo', rs: 20})));
+  return sets;
+}
+// Settene progresjonen skal se: toppsettet, siste sett i pyramiden, aktiveringssettet, eller alle uten dropp
+function stCore(st, sets){
+  const main = sets.filter(x => !x.sub);
+  if (st === 'top' || st === 'myo') return main.slice(0, 1);
+  if (st === 'pyr') return main.slice(-1);
+  return main;
+}
+
 // Samme rekkefølge i visning og automatisk overgang. EMOM-løft følger runder, ikke hele øvelser.
+// Supersett: øvelsen i gruppen med færrest hovedsett er neste. Er du midt i dropp eller minisett, fortsetter du der.
 function todayCurrent(s){
   if (!s) return -1;
   const done = e => e.sets.every(x => x.d != null);
-  return s.rr ? s.ex.reduce((b, e, i) => done(e) ? b : b < 0 || e.sets.filter(x => x.d != null).length < s.ex[b].sets.filter(x => x.d != null).length ? i : b, -1)
-    : s.ex.findIndex(e => !done(e));
+  if (s.rr) return s.ex.reduce((b, e, i) => done(e) ? b : b < 0 || e.sets.filter(x => x.d != null).length < s.ex[b].sets.filter(x => x.d != null).length ? i : b, -1);
+  const i = s.ex.findIndex(e => !done(e));
+  if (i < 0 || !s.ex[i].grp) return i;
+  const m = s.ex.map((e, k) => [e, k]).filter(([e]) => e.grp === s.ex[i].grp && !done(e));
+  if (m.length < 2) return i;
+  const mid = m.find(([e]) => { const j = e.sets.findIndex(x => x.d == null); return j > 0 && e.sets[j].sub; });
+  if (mid) return mid[1];
+  return m.reduce((b, c) => mainDone(c[0]) < mainDone(b[0]) ? c : b)[1];
+}
+// Pausen etter et arbeidssett: dropp og minisett har sin egen korte pause, supersett 15 s til neste øvelse og full pause etter runden
+function restAfterSet(s, ei){
+  const e = s.ex[ei], nx = e.sets.find(x => x.d == null);
+  if (nx && nx.sub) return restAfter(nx.rs || 0, true, nx.sub === 'drop' ? 'Dropp' : 'Minisett');
+  const m = grpOf(s, e);
+  if (m.length > 1) {
+    const n = mainDone(e), more = m.some(x => x !== e && x.sets.some(y => y.d == null) && mainDone(x) < n);
+    if (more) { const to = s.ex[todayCurrent(s)]; return restAfter(GRP_SWITCH, true, to && to !== e ? 'Til ' + liftName(to.lift).toLowerCase() : 'Bytt øvelse'); }
+    return restAfter(Math.max(...m.map(x => x.rest || 90)));
+  }
+  restAfter(e.rest);
 }
 function rememberSet(ei){
   const s = S.draft;
@@ -6366,7 +6481,19 @@ function vExerciseOptions(s, e, ei){
         : `<div class="ex-acts">${exPlanOK(s, e) ? `<button class="link ex-rm-l" data-a="exsw:${ei}:plan">Bytt i resten av planen</button>` : ''}
           ${e.added ? '' : `<button class="link ex-rm-l" data-a="exsw:${ei}">${e.subOf ? 'Bytt til en annen i dag' : 'Bytt bare i dag'}</button>`}
           ${e.subOf ? `<button class="link ex-rm-l" data-a="${touched ? 'confirm:exun:' + ei : 'exun:' + ei}">Tilbake til ${esc(liftName(e.subName).toLowerCase())}</button>` : ''}
-          <button class="link ex-rm-l" data-a="${touched ? 'confirm:exrm:' + ei : 'exrm:' + ei}">Fjern fra dagens økt</button></div>`}`;
+          <button class="link ex-rm-l" data-a="${touched ? 'confirm:exrm:' + ei : 'exrm:' + ei}">Fjern fra dagens økt</button></div>
+        ${exGrpBox(s, e, ei)}`}`;
+}
+// Supersett i dagens økt: koble til en annen øvelse, eller ta ut av gruppen. Gjelder bare i dag.
+function exGrpBox(s, e, ei){
+  const done = x => x.sets.every(y => y.d != null), m = grpOf(s, e);
+  const cands = s.ex.map((x, j) => [x, j]).filter(([x, j]) => j !== ei && !done(x) && !(e.grp && x.grp === e.grp));
+  if (done(e) || (!cands.length && m.length < 2)) return '';
+  return `<div class="ex-grp"><span class="lbl">Supersett</span>
+    ${m.length > 1 ? `<p class="small">${esc(grpLabel(s, e))} med ${esc(listNo(m.filter(x => x !== e).map(x => liftName(x.lift).toLowerCase())))}.</p>
+      <button class="link ex-rm-l" data-a="grpleave:${ei}">Ta ut av ${grpName(m.length).toLowerCase()}et</button>` : ''}
+    ${cands.length ? `<p class="small muted">${m.length > 1 ? 'Legg til en øvelse til i gruppen' : 'Ta settene vekselvis med'}. 15 sekunder mellom øvelsene, full pause etter runden. Gjelder bare i dag.</p>
+      <div class="plist">${cands.slice(0, 8).map(([x, j]) => `<button data-a="grpjoin:${j}:${ei}"><span><b>${esc(liftName(x.lift))}</b><small>${esc(setsLine(x))}</small></span>${chev}</button>`).join('')}</div>` : ''}</div>`;
 }
 function exerciseMenuIndex(){
   const s = S.draft;
@@ -6804,10 +6931,11 @@ function vToday(){
     }
     // Øvelser som ikke er påbegynt etter den du holder på med, vises som én linje med navn og vekt
     // Uten loggede sett kan den fjernes med ett trykk. Den står under «Fjernet fra dagens økt» og kan tas tilbake.
-    if (!opened && cur > -1 && ei !== cur && !allDone(e)) {
+    // Øvelsene i samme supersett som den du holder på med, står åpne, så du ser hele runden
+    if (!opened && cur > -1 && ei !== cur && !allDone(e) && !(e.grp && s.ex[cur].grp === e.grp && grpOf(s, e).length > 1)) {
       const rm1 = !touched(e) && !g;
       h += `${rm1 ? '<div class="ex-line-wrap">' : ''}<button class="ex-row ex-line" data-a="exopen:${k}" aria-label="${ei === cur + 1 ? 'Neste' : 'Senere'}: ${liftName(e.lift)}, ${setsLine(e)}. Trykk for å åpne">
-        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}</small><b>${liftName(e.lift)}</b><span>${fmt(top)} kg</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${rm1
+        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}${grpLabel(s, e) ? ' · ' + grpLabel(s, e) : ''}</small><b>${liftName(e.lift)}</b><span>${fmt(top)} kg</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${rm1
         ? `<button class="link ex-line-rm" data-a="exrm:${ei}" aria-label="Fjern ${esc(liftName(e.lift).toLowerCase())} fra dagens økt">Fjern</button></div>` : ''}`;
       return;
     }
@@ -6829,7 +6957,8 @@ function vToday(){
       <div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small></div>${plates}`
       : `<div class="kg">${fmt(bigW)}<small>kg</small></div>${plates}`;
     // Målet står som tekst bare når det ikke er tallet i feltet: AMRAP, RP, komplekser og når du har endret repsene
-    const goal = !canNext || warm ? '' : nx.am ? 'Så mange du klarer, minst ' + nx.t + '.' : e.rpFree ? (e.rir != null ? 'Til ' + e.rir + ' i reserve.' : '')
+    const goal = !canNext || warm ? '' : nx.sub === 'drop' ? 'Dropp: rett ned til ' + fmt(nx.w) + ' kg, så mange du klarer.' : nx.sub === 'myo' ? 'Minisett: ' + nx.t + ' reps, så 20 sekunder pause.'
+      : e.st === 'myo' && !e.sets[0].d ? 'Aktiveringssett: ' + nx.t + ' reps, nær failure.' : nx.am ? 'Så mange du klarer, minst ' + nx.t + '.' : e.rpFree ? (e.rir != null ? 'Til ' + e.rir + ' i reserve.' : '')
       : nx.c ? 'Mål ' + nx.c + ' reps.' : bigR !== nx.t ? 'Målet er ' + nx.t + ' reps.' : '';
     const log = canNext ? `<div class="today-reps"><span class="today-reps-lbl" id="repsL-${ei}">Reps</span>${warm ? `<b class="today-reps-n">${bigR}</b>`
       : `<div class="today-step" role="group" aria-labelledby="repsL-${ei}"><button class="step" data-a="rpp:${ei}:-1" aria-label="Én rep færre" ${bigR > 0 ? '' : 'disabled'}>−</button><b class="today-reps-n" aria-live="polite">${bigR}</b><button class="step" data-a="rpp:${ei}:1" aria-label="Én rep mer">+</button></div>`}</div>
@@ -6838,16 +6967,16 @@ function vToday(){
     const idle = warm ? 'Klar for oppvarming' : nx ? 'Klar for sett ' + (nextSi + 1) : '—';
     h += `<section class="ex today-ex ${now ? 'now' : ''}" id="exercise-${ei}">
       ${now ? `<section class="today-pause" id="todayRestControls" aria-label="Pause" data-idle="${idle}"><div class="today-rest-face"><span id="todayRestLabel">Pause</span><b id="todayRestTime" role="timer">—</b></div><button class="link" data-a="restadd:30" id="todayRestAdd" disabled aria-label="30 sekunder lengre pause">+30 s</button><button class="link" data-a="skip" id="todayRestSkip" disabled>Avslutt pause</button><span class="today-rest-rule" aria-hidden="true"><i></i></span></section>` : ''}
-      <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${e.tag ? `<span class="tag">${e.tag}</span>` : ''}<p class="small muted">${setsLine(e)}</p></div>${now ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset" ${canUndoSet() ? '' : 'disabled'}>Angre</button></div>` : ''}</div>
+      <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${grpLabel(s, e) ? `<span class="tag grp">${grpLabel(s, e)}</span>` : ''}${e.tag ? `<span class="tag">${e.tag}</span>` : ''}${e.st && e.st !== 'normal' && ST[e.st] ? `<span class="tag">${ST[e.st].n}</span>` : ''}<p class="small muted">${setsLine(e)}</p>${e.tempo ? `<p class="small muted ex-tempo">Tempo: ${esc(e.tempo)}</p>` : ''}</div>${now ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset" ${canUndoSet() ? '' : 'disabled'}>Angre</button></div>` : ''}</div>
       <div class="today-main">${head}${log}</div>
       ${wu.length ? `<div class="today-warmup" role="group" aria-label="Oppvarming"><p class="today-grp-lbl" aria-hidden="true">Oppvarming</p><div class="chip-grp wu-grp">${vWarmup(e, ei, wu, wuNext, warm)}</div></div>` : ''}
       <div class="chips" role="group" aria-label="Arbeidssett">${wu.length ? '<p class="today-grp-lbl" aria-hidden="true">Arbeidssett</p>' : ''}<div class="chip-grp" style="--sets-per-row:${Math.min(5, e.sets.length)}">${e.sets.map((x,si) => {
         // RP: ingen bom. Alle reps teller som gjort, bare 0 reps er rødt. Ikke tatt: «–», bortsett fra neste sett (forslaget).
         const st = x.d == null ? (si === nextSi ? 'next' : '') : (e.rpFree ? (x.d > 0 ? 'ok' : 'miss') : x.d >= x.t ? 'ok' : 'miss');
         const fr = x.d != null && ui.fresh === ei + ':' + si ? ' fresh' : '';
-        const lbl = 'Sett '+(si+1)+': '+(x.d == null ? (e.rpFree ? 'ikke gjort, til '+e.rir+' i reserve' : 'ikke gjort, mål '+(x.c || x.t)+' reps') : x.d+' reps')+(x.am ? ', så mange du klarer' : '');
+        const lbl = (x.sub === 'drop' ? 'Dropp ' : x.sub === 'myo' ? 'Minisett ' : 'Sett ')+(si+1)+': '+(x.d == null ? (e.rpFree ? 'ikke gjort, til '+e.rir+' i reserve' : 'ikke gjort, mål '+(x.c || x.t)+' reps') : x.d+' reps')+(x.am ? ', så mange du klarer' : '');
         const face = e.rpFree && x.d == null ? (si === nextSi ? rpPend(e, si) : '–') : x.d == null && si === nextSi && e.pend != null ? e.pend : x.c && (x.d == null || x.d === x.t) ? x.c : x.d == null ? x.t : x.d;
-        return `<div class="cw"><small class="set-number" aria-hidden="true">${si+1}</small><button class="chip ${st} ${x.am?'am':''}${fr}" data-a="set:${ei}:${si}" aria-label="${lbl}">${face}${x.am ? '<sup>+</sup>' : ''}</button>${varies ? `<small>${fmt(x.w)}</small>` : ''}</div>`;
+        return `<div class="cw"><small class="set-number" aria-hidden="true">${x.sub === 'drop' ? 'D' : x.sub === 'myo' ? 'M' : si+1}</small><button class="chip ${st} ${x.am?'am':''}${x.sub?' sub':''}${fr}" data-a="set:${ei}:${si}" aria-label="${lbl}">${face}${x.am ? '<sup>+</sup>' : ''}</button>${varies ? `<small>${fmt(x.w)}</small>` : ''}</div>`;
       }).join('')}</div></div>
       ${e.hint || amIdx > -1 || (canNext && S.history.filter(x => !x.free && !x.skipped).length < 3) || e.sp || e.adj || e.rpAsk || e.rpFree ? `<div class="today-ex-details">${e.rpFree ? rpInfo(e) : ''}${e.hint ? `<p class="wu">${e.hint}</p>` : ''}
       ${e.rpFree ? rpFix(e, ei) + (g ? '' : rpCal(e, ei)) : ''}
@@ -7648,16 +7777,20 @@ function beep(){
     });
   } catch(e) {}
 }
-function startRest(sec){
+// raw: korte overganger (supersett, dropp, minisett) brukes som de er, uten skalering og avrunding. 0 betyr ingen pause.
+// lbl: teksten over klokka, for eksempel «Til roing», i stedet for «Pause».
+function startRest(sec, raw, lbl){
   if (ckOn()) return;   // metcon-klokka styrer tiden, for eksempel i en EMOM med løft
+  if (raw && !(sec > 0)) { ui.rest = null; updateRest(); return; }
   // Rund etter skalering: for eksempel 150 s × 0,75 = 112,5 s → 110 s (1:50).
-  sec = Math.round((sec || 120) * (S.settings.restScale || 1) / 10) * 10; unlockAudio();
-  ui.rest = {end: Date.now() + sec*1000, total: sec, done: false};
+  if (!raw) sec = Math.round((sec || 120) * (S.settings.restScale || 1) / 10) * 10;
+  unlockAudio();
+  ui.rest = Object.assign({end: Date.now() + sec*1000, total: sec, done: false}, lbl ? {lbl} : {});
   updateRest();
 }
 // Etter siste sett i økta er det ingenting å hvile til, så da går det ingen pause
-function restAfter(sec){
-  if (S.draft.ex.some(e => e.sets.some(x => x.d == null))) startRest(sec);
+function restAfter(sec, raw, lbl){
+  if (S.draft.ex.some(e => e.sets.some(x => x.d == null))) startRest(sec, raw, lbl);
   else { ui.rest = null; updateRest(); }
 }
 // Rødt de siste 10 sekundene, eller den siste femdelen hvis pausen er kortere enn 50 sekunder
@@ -7672,7 +7805,7 @@ function updateTodayRest(left){
   $('#todayRestAdd').disabled = !resting;
   $('#todayRestSkip').disabled = !resting;
   controls.classList.toggle('idle', !resting);
-  $('#todayRestLabel').textContent = resting && left <= 0 ? 'Klar' : 'Pause';
+  $('#todayRestLabel').textContent = resting && left <= 0 ? 'Klar' : resting && ui.rest.lbl ? ui.rest.lbl : 'Pause';
   $('#todayRestTime').textContent = !resting ? controls.dataset.idle || '—' : left > 0 ? mmss(Math.ceil(left)) : '+' + mmss(-left);
 }
 function updateRest(){
@@ -9815,6 +9948,12 @@ document.addEventListener('click', ev => {
       render(); toTop(); document.getElementById('training-' + r[0])?.scrollIntoView({block:'start',behavior:'instant'}); break;
     case 'undoset': undoSet(); break;
     case 'exmenu': exerciseMenuOpen(r[0]); break;
+    // grpjoin:ti:ei: øvelse ei kobles til gruppen til ti
+    case 'grpjoin': { const s = S.draft; if (!s || !s.ex[+r[0]] || !s.ex[+r[1]]) break; const a = s.ex[+r[1]], t = s.ex[+r[0]];
+      grpJoin(s, +r[1], +r[0]); exerciseMenuClear(); ui.exOpen = {}; ui.fresh = null; save(); render();
+      toast(grpLabel(s, a).replace(/ \S+$/, '') + ': ' + liftName(t.lift).toLowerCase() + ' og ' + liftName(a.lift).toLowerCase()); break; }
+    case 'grpleave': { const s = S.draft; if (!s || !s.ex[+r[0]]) break; const a = s.ex[+r[0]];
+      grpLeave(s, +r[0]); exerciseMenuClear(); ui.exOpen = {}; ui.fresh = null; save(); render(); toast(liftName(a.lift) + ' er tatt ut av gruppen'); break; }
     case 'exmenuclose': exerciseMenuClose(); break;
     case 'video': videoOpen(r[0]); break;
     case 'videoclose': videoClose(); break;
@@ -9832,7 +9971,7 @@ document.addEventListener('click', ev => {
       else if (ex.rpFree && x.d == null) { x.d = rpPend(ex, +r[1]); delete ex.pend; }
       else x.d = x.d == null ? x.t : (x.d > 0 ? x.d - 1 : null);
       // Å rette reps på et sett som er gjort, starter ikke pausen på nytt
-      if (was == null && x.d != null) restAfter(ex.rest);
+      if (was == null && x.d != null) restAfterSet(S.draft, +r[0]);
       ui.fresh = r[0] + ':' + r[1];
       registeredSet(before, previous, liftName(ex.lift) + ', sett ' + (+r[1] + 1) + (x.d == null ? ' fjernet' : ': ' + x.d + ' reps')); break;
     }
@@ -9850,7 +9989,7 @@ document.addEventListener('click', ev => {
       } else {
         const si = e.sets.findIndex(x => x.d == null); if (si < 0) break;
         e.sets[si].d = pendReps(e, si); delete e.pend; ui.fresh = ei + ':' + si;
-        restAfter(e.rest);
+        restAfterSet(s, ei);
       }
       registeredSet(before, previous, liftName(e.lift) + (wi > -1 ? ', oppvarming registrert' : ', sett registrert')); break;
     }
@@ -10222,7 +10361,8 @@ document.addEventListener('click', ev => {
       if (!(n >= 1 && n <= 15)) { fieldErr($('#exAddN'), 'Velg 1–15 sett'); break; }
       if (!(rp >= 1 && rp <= 50)) { fieldErr($('#exAddR'), 'Velg 1–50 reps'); break; }
       if (!(W >= 0 && W <= 1000)) { fieldErr($('#exAddW'), 'Skriv inn en vekt, eller 0 for kroppsvekt'); break; }
-      exAdd(T, n, rp, W); break; }
+      const gv = ($('#exAddG') || {}).value, stv = ($('#exAddSt') || {}).value;
+      exAdd(T, n, rp, W, gv === '' || gv == null ? -1 : +gv, ST[stv] ? stv : 'normal'); break; }
     case 'exopen': { const o = ui.exOpen = ui.exOpen || {}; o[r[0]] = !o[r[0]]; render(); break; }
     case 'restscale': S.settings.restScale = +r[0]; save(); render(); break;
     case 'sound': S.settings.sound = !S.settings.sound; save(); unlockAudio(); render(); if (S.settings.sound) { beep(); toast('Lyd er på'); } break;
@@ -10322,8 +10462,9 @@ document.addEventListener('input', ev => {
   }
   else if (ev.target.id === 'note' && S.draft) { S.draft.note = ev.target.value; save(); }
   else if (ev.target.dataset && ev.target.dataset.pe && ui.pe) {
-    const [k, i] = ev.target.dataset.pe.split(':');
+    const [k, i, j] = ev.target.dataset.pe.split(':');
     if (k === 'name') ui.pe.d.name = ev.target.value; else if (k === 'day' && ui.pe.d.days[+i]) ui.pe.d.days[+i].name = ev.target.value;
+    else if (k === 'tempo' && ui.pe.d.days[+i] && ui.pe.d.days[+i].ex[+j]) { const t = String(ev.target.value).replace(/[<>&"`]/g, '').slice(0, 24), e = ui.pe.d.days[+i].ex[+j]; if (t.trim()) e.tempo = t; else delete e.tempo; }
     return;
   }
   else if (ev.target.id === 'peQ' && ui.pe) { ui.pe.q = ev.target.value; const r = $('#peRes'); if (r) r.innerHTML = peResHTML(ev.target.value, ev.target.dataset.peq); return; }
@@ -10390,6 +10531,8 @@ document.addEventListener('change', ev => {
   if (ev.target.dataset && ev.target.dataset.pw) { pwSave(ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.pewd != null && ui.pe) { const v = ev.target.value; ui.pe.d.sched.wd[+ev.target.dataset.pewd] = v === '' ? null : +v; ui.pe.err = ''; return; }
   if (ev.target.dataset && ev.target.dataset.pedl && ui.pe) { if (ev.target.checked) ui.pe.d.deload = true; else delete ui.pe.d.deload; return; }
+  if (ev.target.dataset && ev.target.dataset.pelink && ui.pe) { const [di, ei] = ev.target.dataset.pelink.split(':').map(Number), e = ui.pe.d.days[di] && ui.pe.d.days[di].ex[ei];
+    if (e && ei > 0) { if (ev.target.checked) e.link = true; else delete e.link; render(); } return; }
   if (ev.target.dataset && ev.target.dataset.pebar && S.custom && S.custom[ev.target.dataset.pebar]) {
     S.custom[ev.target.dataset.pebar].bar = ev.target.checked ? 1 : 0; mergeCustom(); save(); return; }
   if (ev.target.dataset && ev.target.dataset.max) {

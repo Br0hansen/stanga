@@ -22,16 +22,22 @@ const UNNTAK = {
 };
 const LETT = /deload|lett uke|taper|retest|test|max out|stevne|teknikk|evaluering|eksplosiv/i;
 
-// Eget program med hver regel: lineær, dobbel progresjon, trinn, bølge og fast
+// Egne programmer: ett med hver regel, og ett med hver settype og supersett (link), så de også sjekkes
 const EGET = {id: 'u_progsjekk', name: 'Progresjonssjekk', sched: {mode: 'rot', per: 3, wd: [0, null, 1, null, 2, null, null]}, days: [
   {name: 'A', ex: [{lift: 'squat', sets: 3, reps: 5, rule: 'linear', inc: 2.5, rest: 180}, {lift: 'bench', sets: 3, reps: 8, hi: 12, rule: 'double', inc: 2.5, rest: 120},
     {lift: 'row', sets: 5, reps: 3, hi: 7, rule: 'stage', inc: 2.5, rest: 120}]},
   {name: 'B', ex: [{lift: 'deadlift', sets: 3, reps: 5, rule: 'wave', inc: 5, rest: 180}, {lift: 'ohp', sets: 3, reps: 8, rule: 'fixed', inc: 2.5, rest: 120},
     {lift: 'pulldown', sets: 3, reps: 10, hi: 15, rule: 'double', inc: 2.5, rest: 90}]}]};
+const SETTYPER = {id: 'u_settyper', name: 'Settyper', sched: {mode: 'rot', per: 2, wd: [0, null, 1, null, null, null, null]}, deload: true, days: [
+  {name: 'A', ex: [{lift: 'squat', sets: 4, reps: 5, rule: 'linear', inc: 2.5, rest: 180, st: 'top'}, {lift: 'bench', sets: 4, reps: 6, rule: 'linear', inc: 2.5, rest: 150, st: 'pyr'},
+    {lift: 'row', sets: 3, reps: 8, hi: 12, rule: 'double', inc: 2.5, rest: 90, st: 'amrap', link: true}, {lift: 'pulldown', sets: 3, reps: 10, hi: 15, rule: 'double', inc: 2.5, rest: 90, link: true, tempo: '3-1-1-0'}]},
+  {name: 'B', ex: [{lift: 'deadlift', sets: 3, reps: 5, rule: 'stage', inc: 5, rest: 180, st: 'amrap'}, {lift: 'ohp', sets: 3, reps: 8, hi: 12, rule: 'double', inc: 2.5, rest: 90, st: 'drop'},
+    {lift: 'dbrow', sets: 4, reps: 12, hi: 20, rule: 'double', inc: 2.5, rest: 90, st: 'myo', link: true}]}]};
+const EGNE = [EGET, SETTYPER];
 
 function run(id, persona) {
   const f = fixture();
-  f.run(`globalThis.P=${JSON.stringify(persona)};S.userProgs={${JSON.stringify(EGET.id)}:${JSON.stringify(EGET)}};`);
+  f.run(`globalThis.P=${JSON.stringify(persona)};S.userProgs=${JSON.stringify(Object.fromEntries(EGNE.map(u => [u.id, u])))};`);
   return JSON.parse(f.run(`(() => {
     const p = prog(${JSON.stringify(id)}); S.history = [];
     S.maxes = {squat:100, bench:70, deadlift:120, ohp:45, row:60, clean:70, snatch:55, cj:75, frontsquat:85, s2oh:60};
@@ -71,7 +77,7 @@ function run(id, persona) {
   })()`));
 }
 
-const ids = JSON.parse(fixture().run('JSON.stringify(PROGRAMS.map(p => p.id))')).concat(EGET.id);
+const ids = JSON.parse(fixture().run('JSON.stringify(PROGRAMS.map(p => p.id))')).concat(EGNE.map(u => u.id));
 
 test('the exemption list only names programs that exist', () => {
   for (const id of Object.keys(UNNTAK)) assert.ok(ids.includes(id), `UNNTAK har ${id}, som ikke finnes lenger`);
