@@ -1,0 +1,26 @@
+# Kjører alle testene ved hver push og hver pull request mot main.
+# Progresjonssjekken (tests/progresjon.test.cjs) går gjennom alle programmene i PROGRAMS,
+# så et nytt program blir sjekket her uten at noen må legge det til.
+# For at en feilet test skal stoppe en sammenslåing til main, slå på
+# «Require status checks to pass» for main under Settings → Branches i GitHub.
+name: Tester
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kjør testene
+        run: node --test tests/*.test.cjs

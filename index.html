@@ -233,6 +233,16 @@ p{margin:0}
 .nextup b{font-size:19px}
 .notes .up{color:var(--pen)} .notes .down{color:var(--red)} .notes .same,.notes .stage{color:var(--ink-2)}
 .prs{display:grid;gap:6px}
+.sum-prs{margin-top:12px}
+.sum-next .tr{align-items:center}
+.sum-next .sum-l{flex:1;display:grid;gap:2px;min-width:0;white-space:normal}
+.sum-next .sum-l b{color:var(--chalk);font-size:15px}
+.sum-next .sum-l small{font-size:13px}
+.sum-next .sum-w{color:var(--chalk);font-size:14px;white-space:normal;text-align:right}
+.sum-wk{margin:0;font-size:16px}
+.sum-bar{display:flex;gap:6px;margin-top:10px}
+.sum-bar i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.sum-bar i.on{background:var(--ok, var(--accent))}
 .pr{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:15px}
 .pr b{font-weight:600}
 .ring{position:relative;display:inline-block;padding:0 4px;color:var(--rekord);font-weight:700;font-variant-numeric:tabular-nums}
@@ -1021,6 +1031,8 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .today-ex{padding:0;gap:0;scroll-margin-top:12px;overflow-anchor:none;overflow:hidden}
 .today-ex .ex-head{align-items:center;padding:14px 16px 12px;gap:8px}
 .today-ex-title{flex:1;min-width:0}
+.ex-name{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-decoration-color:var(--rule, var(--line));text-decoration-thickness:1px;text-underline-offset:4px}
+.ex-name svg{width:.8em;height:.8em;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
 .today-ex .ex-head h2{font-size:22px;overflow-wrap:anywhere}
 .today-ex .ex-head .tag{white-space:normal;margin-top:3px}
 .today-ex .ex-head p{font-size:12px;margin-top:3px}
@@ -1166,7 +1178,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 133;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 134;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -1918,6 +1930,8 @@ function buildBurg(p, a){
     const top = last && (L === 'snatch' || L === 'cj');
     const sets = list.split(',').map(x => { const [pc, r] = x.split('x'), t = r.split('+').reduce((n, v) => n + +v, 0);
       return Object.assign({t, w:r25(a.e1rm[mx]*pc/100), d:null}, r.includes('+') ? {c:r} : {}); });
+    // Push press har bare reps i arket, så vekta er et forslag. Har du tatt tyngre før, starter du der (versjon 134).
+    if (flag === 'pp' && a.pp > 0) { const top = Math.max(...sets.map(x => x.w)); if (a.pp > top) sets.forEach(x => { x.w = r25(x.w * a.pp / top); }); }
     const hint = flag === 'pp' ? 'Arket har bare reps. Vektene er et forslag ut fra clean & jerk, så juster etter dagsform.'
       : flag === 'r20' ? 'Hvil 20 minutter etter snatch før du starter.'
       : last && ei === 0 ? 'Tre forsøk: 85, 90 og 95 %. Juster neste forsøk med − og + etter hvordan det forrige gikk. Beste rene løft i snatch og clean & jerk blir ny 1RM.' : '';
@@ -1938,7 +1952,10 @@ function progressBurg(p, a, s){
     });
     return notes;
   }
-  if (s.ex.some(e => e.sets.some(x => x.d != null))) notes.push({name:s.day, text:'Vektene følger prosentplanen', kind:'same'});
+  // Push press: tyngste vekt der alle repsene satt, huskes til neste gang
+  s.ex.filter(e => e.adj && !burgMaxOut(s)).forEach(e => { const ok = e.sets.every(x => x.d != null && x.d >= x.t), top = Math.max(...e.sets.map(x => x.w));
+    if (ok && top > (a.pp || 0)) { a.pp = top; notes.push({name: liftName(e.lift), text: 'Neste gang starter du på ' + fmt(top) + ' kg', kind: 'up'}); } });
+  if (s.ex.some(e => e.sets.some(x => x.d != null)) && !notes.length) notes.push({name:s.day, text:'Vektene følger prosentplanen', kind:'same'});
   return notes;
 }
 
@@ -2132,6 +2149,15 @@ function buildRp(p, a){
   return {programId: p.id, day: RP_DAYN[p.id][pos.di], ex, started: Date.now(),
     sub: 'Uke ' + (pos.gw + 1) + ' av ' + RP_WEEKS + ' · ' + M.n + (pos.dl ? ', deload' : ', uke ' + (pos.k + 1) + ' av ' + M.wk)};
 }
+// RP: slo du planen? Mer vekt enn planvekta (ikke bare avrunding), og repsene sitter: i tunge sett alle målrepsene,
+// ellers første sett innenfor RP sitt område (eller over). Flere reps på samme vekt er vanlig RP-progresjon og hever ikke 10RM.
+function rpBeat(e, rm){
+  const done = e.sets.filter(x => x.d > 0), last = done[done.length - 1]; if (!last || !(rm > 0) || e.rpPct == null) return false;
+  const plan = Math.max(LIFTS[e.lift] && LIFTS[e.lift].bar ? BAR() : 0, rW(e.lift, rm * e.rpPct));
+  if (!(last.w > plan + 0.01)) return false;
+  if (!e.rpFree) return e.sets.every(x => x.d != null && x.d >= x.t);
+  return done.length === e.sets.length && (!e.rpRange || done[0].d >= e.rpRange[0]);
+}
 function progressRp(p, a, s){
   const pos = rpPos(p, a.idx), nx = rpPos(p, a.idx + 1), notes = [];
   ['rm', 'est', 'sets', 'r1', 'last'].forEach(k => { a[k] = a[k] || {}; });
@@ -2153,7 +2179,18 @@ function progressRp(p, a, s){
       if (est > 0) {
         a.est[e.lift] = Math.round(est * 2) / 2;
         if (!(a.rm[e.lift] > 0)) { a.rm[e.lift] = a.est[e.lift]; notes.push({name: liftName(e.lift), text: '10RM anslått til ' + fmt(a.rm[e.lift]) + ' kg. Vektene framover regnes ut fra det.', kind: 'up'}); }
+        // Tok du mer vekt enn planen og fikk repsene, går 10RM opp med en gang, ikke først i neste mesosyklus.
+        // Ellers kunne neste uke bli lettere enn det du nettopp løftet (versjon 134, samme regel som Hybrid Hypertrophy).
+        else if (rpBeat(e, a.rm[e.lift]) && a.est[e.lift] > a.rm[e.lift]) {
+          const old = a.rm[e.lift], last = done[done.length - 1]; a.rm[e.lift] = a.est[e.lift];
+          notes.push({name: liftName(e.lift), text: fmt(last.w) + ' kg er mer enn planen, så 10RM går opp fra ' + fmt(old) + ' til ' + fmt(a.rm[e.lift]) + ' kg. Vektene framover regnes ut fra det.', kind: 'up'});
+        }
       }
+    }
+    // Andre øvelse i supersettet gir ikke noe anslag. Tok du mer vekt enn planen der, blir 10RM minst det som gir den vekta igjen.
+    if (e.ss2 && rpBeat(e, a.rm[e.lift])) {
+      const old = a.rm[e.lift], last = done[done.length - 1], fl = Math.ceil(last.w / e.rpPct * 2) / 2;
+      if (fl > old) { a.rm[e.lift] = fl; notes.push({name: liftName(e.lift), text: fmt(last.w) + ' kg er mer enn planen, så 10RM går opp fra ' + fmt(old) + ' til ' + fmt(fl) + ' kg.', kind: 'up'}); }
     }
     if (e.rpAsk) {
       const old = e.sets.length, v = RP_QV[e.q] || 0, n = Math.min(8, Math.max(1, old + v));
@@ -2862,6 +2899,10 @@ function progressMmc(p, a, s){
     else if (cl ? e.q === 'god' : e.rpe <= (e.tgt || 7.5) - .5) { tm = old + st; why = cl ? 'raske og rene' : 'RPE ' + fmt(e.rpe); }
     else if (cl ? e.q === 'teknisk' : e.rpe >= (e.tgt || 7.5) + 2) { tm = old - st; why = cl ? 'teknikken sviktet' : 'RPE ' + fmt(e.rpe); }
     else why = cl ? 'tregere' : 'RPE ' + fmt(e.rpe);
+    // Tok du mer vekt enn planen og fikk alle repsene, skal samme prosent gi minst den vekta igjen (versjon 134).
+    // e.pw er planvekta i første sett, så andelen av treningsmaksen er e.pw / old.
+    const top = Math.max(...e.sets.map(x => x.w));
+    if (hit && e.pw > 0 && old > 0 && top > e.pw + 0.01) { const fl = Math.ceil(top * old / e.pw * 2) / 2; if (fl > tm) { tm = fl; why += ', og du tok ' + fmt(top) + ' kg, mer enn planen'; } }
     if (e.cbeWk) {
       // Cube EMOM: ny treningsmaks gjelder fra uka etter. Siste økt i uka tar den i bruk.
       a.tmNext = a.tmNext || {wk: e.cbeWk, tm:{}}; a.tmNext.tm[e.lift] = Math.max(BAR(), tm);
@@ -3155,7 +3196,9 @@ function axLift(a, slot, n, reps, pct, o){
   o = o || {};
   const L = sw(a, slot), f = o.inn ? .95 : 1, w = pc => Math.max(BAR(), r25(a.e1rm[L] * pc * f));
   const sets = o.list ? o.list.map(([r, pc]) => ({t:r, w:w(pc), am:false, d:null})) : mk(n, reps, w(pct));
+  // axPct: andelen av arbeidsmaksen i siste sett, så progresjonen vet hva planen var
   return {key: L + '.' + (o.k || 'main'), lift:L, slot, part: o.part || 'top', sp:1, athx:1, rpeT: o.rpe == null ? null : o.rpe,
+    axPct: (o.list ? o.list[o.list.length - 1][1] : pct) * f,
     rest: o.rest || (slot === 's2oh' ? 150 : 180), tag: o.tag || 'Arbeidssett', hint: o.hint || '', sets};
 }
 const axDb = (S, n, reps, o) => ({key:'dbbench', lift:'dbbench', slot:'dbbench', part:'fixed', sp:1, athx:1, rest:90,
@@ -3354,6 +3397,10 @@ function progressAthx(p, a, s){
       if (med > next) { next = med; why += '. Tunge sett tyder på mer'; }
     }
     next = Math.round(Math.min(old * 1.025, Math.max(old * .95, next)) * 2) / 2;
+    // Tok du mer vekt enn planen og fikk alle repsene, skal samme prosent gi minst den vekta igjen.
+    // Taket på +2,5 % per økt gjelder anslag, ikke det du faktisk har løftet (versjon 134).
+    const plan = e.axPct ? Math.max(BAR(), r25(old * e.axPct)) : 0;
+    if (!fail && e.axPct && last.w > plan + 0.01) { const fl = Math.ceil(last.w / e.axPct * 2) / 2; if (fl > next) { next = fl; why += '. Du tok ' + fmt(last.w) + ' kg, mer enn planen'; } }
     a.e1rm[L] = next;
     notes.push({name: liftName(L), text: why + ': arbeidsmaks ' + (next === old ? 'står på ' + fmt(old) + ' kg' : fmt(old) + ' → ' + fmt(next) + ' kg'),
       kind: next > old ? 'up' : next < old ? 'down' : 'same'});
@@ -3731,6 +3778,10 @@ function progressSP(p, a, s){
       else if (r <= 9) why = 'RPE 9, gjenta';
       else { next = used - 2.5; kind = 'down'; why = 'RPE ' + fmt(r); }
       if (e.part === 'top' && allHit && r != null) a.e1rm[e.lift] = Math.round(est1(used, e.sets[0].d, r)*10)/10;
+      // Bom i toppsettet: repsene du fikk, var det du klarte (RPE 10). Før versjon 134 sto anslaget da på det gamle, høyere tallet,
+      // så en bom ga tyngre hjelpeøvelser enn å følge planen. Anslaget går ned høyst 5 % per økt.
+      else if (e.part === 'top' && !allHit) { const d = e.sets[0].d;
+        if (d > 0) { const old = a.e1rm[e.lift], est = est1(used, d, 10); if (est < old) a.e1rm[e.lift] = Math.round(Math.max(est, old * .95) * 10) / 10; } }
     }
     st.w = next = Math.max(BAR(), next);
     notes.push({name, text: why + ': ' + (next === used ? 'samme vekt, ' + fmt(used) + ' kg' : fmt(used) + ' → ' + fmt(next) + ' kg'), kind});
@@ -3799,7 +3850,7 @@ function findRecords(s){
     const before = S.history.filter(h => !h.skipped && h.ex).reduce((m, h) => Math.max(m, bestE1(h.ex.filter(e => e.lift === l).flatMap(e => e.sets))), 0);
     if (!before || now <= before + 0.01) return;
     const top = sets.filter(x => x.d > 0 && x.d <= 12).reduce((a, x) => e1(x.w, x.d) > e1(a.w, a.d) ? x : a);
-    out.push({name: liftName(l), w: top.w, d: top.d, e: Math.round(now * 2) / 2});
+    out.push({name: liftName(l), l, w: top.w, d: top.d, e: Math.round(now * 2) / 2});
   });
   return out;
 }
@@ -5013,9 +5064,62 @@ function finish(){
     ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
   if (g) { S.draft = S.parked || null; delete S.parked; }   // din egen økt kommer tilbake slik du forlot den
   else { keepOneUndo(); idxNext(S.active); S.draft = null; }
-  ui.summary = {day:s.day, notes, vol, prs};
+  ui.summary = {day:s.day, notes, vol, prs, at: Date.now(), min: Math.max(1, Math.round((Date.now() - (s.go || s.started)) / 6e4)),
+    sets: all.reduce((n, e) => n + e.sets.filter(x => x.d > 0).length, 0), next: g ? [] : sumNext(p, all),
+    wod: s.wod && (s.wod.resultat || '').trim() ? {navn: s.wod.navn, res: s.wod.resultat.trim()} : null, guest: !!g};
   ui.rest = null; updateRest();
   save(); render(); toTop();
+}
+/* ---------- Oppsummeringen etter økta ----------
+   Egen skjerm i stedet for neste økt: tid, sett og kilo, rekorder (med lenke til løftet), hva som skjer med hvert løft
+   neste gang (vekt og reps fra planen, og hvorfor), uka så langt og neste økt. «Klar for neste økt» går videre. */
+// Neste gang hver øvelse kommer i planen, og hva den står på da. Simuleringen går ut fra at du følger planen fram til da.
+function sumNext(p, ex){
+  let sim = [];
+  try { sim = simulate(p, S.active, 12); } catch (e) { return []; }
+  const seen = new Set(), out = [];
+  ex.filter(e => !e.subOf && !e.added && e.sets.some(x => x.d > 0)).forEach(e => {
+    const k = e.key || e.lift; if (seen.has(k)) return; seen.add(k);
+    const hit = sim.find(f => f.s.ex.some(y => (y.key || y.lift) === k)) || sim.find(f => f.s.ex.some(y => y.lift === e.lift));
+    if (!hit) return;
+    const n = hit.s.ex.find(y => (y.key || y.lift) === k) || hit.s.ex.find(y => y.lift === e.lift);
+    const done = e.sets.filter(x => x.d > 0), did = Math.max(...done.map(x => x.w)), top = Math.max(...n.sets.map(x => x.w));
+    out.push({lift: e.lift, tag: e.tag || '', next: setsLine(n), when: hit.s.day + (hit.s.sub && /uke/i.test(hit.s.sub) ? ' · ' + hit.s.sub.split(' · ')[0] : ''),
+      kind: !(did > 0 && top > 0) ? 'same' : top > did + 0.01 ? 'up' : top < did - 0.01 ? 'down' : 'same'});
+  });
+  return out;
+}
+function vSummary(p, s, over){
+  const u = ui.summary, a = S.active;
+  // Rekord: ringet rundt med penn, fordi det er noe du har gjort. Rødt er bare for avvik.
+  const ring = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 22C6 8 40 2 70 4c22 2 30 10 26 20-4 11-36 15-62 12C14 34 4 28 10 16"/></svg>';
+  // Uka så langt: mandag til i dag
+  const t0 = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - ((d.getDay() + 6) % 7) * 864e5; })();
+  const wk = S.history.filter(h => h.date >= t0 && !h.skipped), per = a && p && p.prog !== 'guest' ? planPer(p, a) : 0;
+  const mcMin = Math.round(mcWindow(t0, Date.now() + 1).min || 0);
+  const kind = {up: 'Opp', down: 'Ned', same: 'Samme'};
+  let h = `<header class="head"><p class="eyebrow">${esc(p.name)}${new Date(u.at).toLocaleDateString('nb-NO', {weekday: 'long', day: 'numeric', month: 'long'}).replace(/^./, c => ' · ' + c.toUpperCase())}</p>
+      <div class="h-row"><h1 tabindex="-1">${esc(u.day)} fullført</h1>${topBtns()}</div></header>
+    <section class="box" aria-live="polite">
+      <div class="log-sum">
+        <div><b>${u.min}<small>min</small></b><span>tid</span></div>
+        <div><b>${u.sets}</b><span>sett</span></div>
+        <div><b>${u.vol >= 1000 ? fmt(Math.round(u.vol / 100) / 10) + '<small>tonn</small>' : fmt(Math.round(u.vol)) + '<small>kg</small>'}</b><span>løftet</span></div>
+      </div>
+      ${u.prs && u.prs.length ? `<div class="prs sum-prs">${u.prs.map(r => { const L = r.l || '';
+        return `<div class="pr"><b>Rekord i ${esc(r.name.toLowerCase())}</b><span class="ring">${fmt(r.w)} × ${r.d}${ring}</span></div>
+        <p class="small muted">Anslått 1RM ${fmt(r.e)} kg${L ? ` · <button class="link" data-a="liftsee:${L}">Se løftet</button>` : ''}</p>`; }).join('')}</div>` : ''}
+      ${u.wod ? `<p class="small"><b>${esc(u.wod.navn)}</b> · ${esc(u.wod.res)}</p>` : ''}
+    </section>`;
+  // Hva som skjer neste gang: vekt og reps fra planen, så hvorfor (meldingene fra progresjonen)
+  if (u.next && u.next.length) h += `<h2 class="sec">Neste gang</h2><section class="box trend sum-next">${u.next.map(n =>
+      `<div class="tr"><span class="sum-l"><b>${esc(liftName(n.lift))}</b><small>${esc(n.when)}</small></span><span class="sum-w">${esc(n.next)}</span><span class="tr-d ${n.kind === 'up' ? 'ok-t' : n.kind === 'down' ? 'miss-t' : ''}">${kind[n.kind]}</span></div>`).join('')}</section>`;
+  if (u.notes && u.notes.length) h += `<h2 class="sec">${u.next && u.next.length ? 'Hvorfor' : 'Hva skjer videre'}</h2><section class="box"><ul class="notes">${u.notes.map(n => `<li><b>${esc(n.name)}</b><span class="${n.kind}">${esc(n.text)}</span></li>`).join('')}</ul></section>`;
+  if (!u.guest) h += `<h2 class="sec">Uka så langt</h2><section class="box"><p class="sum-wk"><b>${wk.length}${per ? ' av ' + per : ''}</b> ${wk.length === 1 && !per ? 'økt' : 'økter'}${mcMin ? ` · <b>${mcMin}</b> min kondisjon` : ''}</p>
+      ${per ? `<div class="sum-bar" role="img" aria-label="${wk.length} av ${per} økter denne uka">${Array.from({length: Math.max(per, wk.length)}, (_, i) => `<i class="${i < wk.length ? 'on' : ''}"></i>`).join('')}</div>` : ''}</section>`;
+  if (!over && s) h += `<section class="box nextup"><span class="lbl">Neste økt</span><b>${esc(s.day)}</b>
+      <span class="small muted">${s.ex.slice(0, 3).map(e => { const t = Math.max(...e.sets.map(x => x.w)); return liftName(e.lift) + (t > 0 ? ' ' + fmt(t) + ' kg' : ''); }).join(' · ')}</span></section>`;
+  return h + (over ? '' : `<button class="btn" data-a="dismiss">Klar for neste økt</button>`);
 }
 
 /* ---------- Ta en annen økt i dag ----------
@@ -6532,7 +6636,7 @@ function vTodayStart(p, s, g, tot, info){
     const w = top(e0), last = w > 0 ? lastW(e0.lift) : null, d = last == null ? null : Math.round((w - last) * 100) / 100;
     const why = d == null ? '' : d > 0 ? fmt(d) + ' kg opp siden sist' : d < 0 ? fmt(-d) + ' kg ned siden sist' : 'Samme vekt som sist';
     h += `<section class="ex start-card">
-      <div class="start-top"><div><h2>${liftName(e0.lift)}</h2>${e0.tag ? `<span class="tag">${e0.tag}</span>` : ''}</div>${g ? '' : `<button class="link start-edit" data-a="exmenu:${s.started}-0" aria-haspopup="dialog" aria-controls="exerciseSheet">Endre øvelse</button>`}</div>
+      <div class="start-top"><div><h2>${liftTitle(e0.lift)}</h2>${e0.tag ? `<span class="tag">${e0.tag}</span>` : ''}</div>${g ? '' : `<button class="link start-edit" data-a="exmenu:${s.started}-0" aria-haspopup="dialog" aria-controls="exerciseSheet">Endre øvelse</button>`}</div>
       <p class="small muted">${setsLine(e0)}</p>
       ${w > 0 ? `<div class="kg start-kg">${fmt(w)}<small>kg</small></div>` : ''}
       ${w > 0 && LIFTS[e0.lift].bar ? `<div class="platesrow">${plateHTML(w)}</div>` : ''}
@@ -6540,7 +6644,7 @@ function vTodayStart(p, s, g, tot, info){
       ${start}</section>`;
   } else h += start;
   if (rest.length) h += `<section class="box start-list"><span class="lbl">Resten av økta</span>
-      ${rest.map((e, i) => `<div class="start-row"><div><b>${liftName(e.lift)}</b><span>${setsLine(e)}</span></div>${g ? '' : `<button class="link start-edit" data-a="exmenu:${s.started}-${i+1}" aria-haspopup="dialog" aria-controls="exerciseSheet">Endre øvelse</button>`}</div>`).join('')}</section>`;
+      ${rest.map((e, i) => `<div class="start-row"><div><b>${liftTitle(e.lift)}</b><span>${setsLine(e)}</span></div>${g ? '' : `<button class="link start-edit" data-a="exmenu:${s.started}-${i+1}" aria-haspopup="dialog" aria-controls="exerciseSheet">Endre øvelse</button>`}</div>`).join('')}</section>`;
   if (!g) h += ui.exAdd && ui.exAdd.k === s.started ? exAddBox(s) : '<button class="btn ghost sm today-add" data-a="exadd">+ Legg til øvelse</button>';
   if ((s.rmEx || []).some(e => !e.swapId)) h += `<section class="box rm-list"><span class="lbl">Fjernet fra dagens økt</span>
       ${s.rmEx.map((e, i) => e.swapId ? '' : `<div class="rm-row"><span>${esc(liftName(e.lift))}</span><button class="link" data-a="exback:${i}">Ta tilbake</button></div>`).join('')}
@@ -6648,20 +6752,9 @@ function vToday(){
   const s = S.draft;
   // Under en økt ligger «Se planen» og «Logg fri økt» i tekstraden nederst, så toppen bare viser økta
   let h = over ? '<div class="topbar"><button class="quick" data-a="free">+ Logg fri økt</button></div>' : '';
-  if (ui.summary) {
-    const u = ui.summary;
-    // Rekord: ringet rundt med blå penn, fordi det er noe du har gjort. Rødt er bare for avvik.
-    const ring = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 22C6 8 40 2 70 4c22 2 30 10 26 20-4 11-36 15-62 12C14 34 4 28 10 16"/></svg>';
-    // Det du trenger etterpå, er hva som skjer med hvert løft. Volumet er én linje under.
-    h += `${over ? '' : `<div class="h-row h-end">${topBtns()}</div>`}
-    <section class="done" aria-live="polite">
-      <h2>${u.day} fullført</h2>
-      ${u.prs && u.prs.length ? `<div class="prs">${u.prs.map(r => `<div class="pr"><b>Rekord i ${r.name.toLowerCase()}</b>
-        <span class="ring">${fmt(r.w)} × ${r.d}${ring}</span></div><p class="small muted">Anslått 1RM ${fmt(r.e)} kg</p>`).join('')}</div>` : ''}
-      <ul class="notes big">${u.notes.map(n => `<li><b>${n.name}</b><span class="${n.kind}">${n.text}</span></li>`).join('')}</ul>
-      ${u.vol > 0 ? `<p class="small muted">${fmt(Math.round(u.vol))} kg løftet totalt</p>` : ''}
-    </section>`;
-  }
+  // Oppsummeringen er en egen skjerm, se vSummary. Er programmet ferdig, står den over «Programmet er fullført».
+  if (ui.summary && !over) return h + vSummary(p, s, false);
+  if (ui.summary) h += vSummary(p, s, true);
   if (over) {
     const a = S.active;
     return h + `<header class="head"><p class="eyebrow">${p.name}</p><div class="h-row"><h1>Programmet er fullført</h1>${topBtns()}</div></header>
@@ -6669,10 +6762,6 @@ function vToday(){
       <p class="muted small">Startverdi mot estimert 1RM nå.</p>` : ''}
       <button class="btn" data-a="go:library">Velg neste program</button>`;
   }
-  // Oppsummeringen står i stedet for neste økt, så ingen sett i en økt du ikke har startet kan trykkes ved et uhell
-  if (ui.summary) return h + `<section class="box nextup"><span class="lbl">Neste</span><b>${esc(s.day)}</b>
-      <span class="small muted">${s.ex.slice(0, 3).map(e => { const t = Math.max(...e.sets.map(x => x.w)); return liftName(e.lift) + (t > 0 ? ' ' + fmt(t) + ' kg' : ''); }).join(' · ')}</span></section>
-    <button class="btn" data-a="dismiss">Klar for neste økt</button>`;
   const anyTouched = s.ex.some(e => e.sets.some(x => x.d != null));
   const allDone = e => e.sets.every(x => x.d != null);
   const touched = e => e.sets.some(x => x.d != null) || !!(e.wuDone && e.wuDone.length);
@@ -6749,7 +6838,7 @@ function vToday(){
     const idle = warm ? 'Klar for oppvarming' : nx ? 'Klar for sett ' + (nextSi + 1) : '—';
     h += `<section class="ex today-ex ${now ? 'now' : ''}" id="exercise-${ei}">
       ${now ? `<section class="today-pause" id="todayRestControls" aria-label="Pause" data-idle="${idle}"><div class="today-rest-face"><span id="todayRestLabel">Pause</span><b id="todayRestTime" role="timer">—</b></div><button class="link" data-a="restadd:30" id="todayRestAdd" disabled aria-label="30 sekunder lengre pause">+30 s</button><button class="link" data-a="skip" id="todayRestSkip" disabled>Avslutt pause</button><span class="today-rest-rule" aria-hidden="true"><i></i></span></section>` : ''}
-      <div class="ex-head"><div class="today-ex-title"><h2>${liftName(e.lift)}</h2>${e.tag ? `<span class="tag">${e.tag}</span>` : ''}<p class="small muted">${setsLine(e)}</p></div>${now ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset" ${canUndoSet() ? '' : 'disabled'}>Angre</button></div>` : ''}</div>
+      <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${e.tag ? `<span class="tag">${e.tag}</span>` : ''}<p class="small muted">${setsLine(e)}</p></div>${now ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset" ${canUndoSet() ? '' : 'disabled'}>Angre</button></div>` : ''}</div>
       <div class="today-main">${head}${log}</div>
       ${wu.length ? `<div class="today-warmup" role="group" aria-label="Oppvarming"><p class="today-grp-lbl" aria-hidden="true">Oppvarming</p><div class="chip-grp wu-grp">${vWarmup(e, ei, wu, wuNext, warm)}</div></div>` : ''}
       <div class="chips" role="group" aria-label="Arbeidssett">${wu.length ? '<p class="today-grp-lbl" aria-hidden="true">Arbeidssett</p>' : ''}<div class="chip-grp" style="--sets-per-row:${Math.min(5, e.sets.length)}">${e.sets.map((x,si) => {
@@ -7156,11 +7245,15 @@ function liftChart(st, per){
     <text x="${L}" y="${H - 6}" class="lc-ax">${liftDate(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" class="lc-ax">${liftDate(t1)}</text>
   </svg>`;
 }
+// Løftnavnet i økta: et trykk åpner siden for løftet, med det du har gjort før. Bare når løftet er logget før.
+const liftLogged = L => S.history.some(h => !h.skipped && h.ex && h.ex.some(e => e.lift === L && e.sets.some(x => x.d > 0)));
+const liftTitle = L => liftLogged(L) ? `<button class="ex-name" data-a="liftsee:${L}" aria-label="${esc(liftName(L))}: se tidligere økter">${esc(liftName(L))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : esc(liftName(L));
 function vLift(l){
   const st = liftStats(l), name = liftName(l), per = ui.liftPer || 'all';
   const unit = st.kind === 'reps' ? ' reps' : ' kg', val = v => fmt(Math.round(v * 2) / 2);
-  let h = `<button class="link" data-a="liftx">‹ Fremgang</button>
-    <header class="head"><p class="eyebrow">Fremgang</p><h1 tabindex="-1">${esc(name)}</h1></header>`;
+  const fromWo = ui.liftBack && ui.liftBack.tab === 'today';
+  let h = `<button class="link" data-a="liftx">${fromWo ? '‹ Tilbake til ' + (ui.liftBack.lbl || 'økta') : '‹ Fremgang'}</button>
+    <header class="head"><p class="eyebrow">${fromWo ? 'Tidligere økter' : 'Fremgang'}</p><h1 tabindex="-1">${esc(name)}</h1></header>`;
   if (!st.list.length) return h + `<p class="muted">Du har ikke logget ${esc(name.toLowerCase())} ennå.</p>`;
   const last = st.list[st.list.length - 1], what = st.kind === 'reps' ? 'Flest reps' : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
   h += `<section class="box">
@@ -9694,7 +9787,7 @@ document.addEventListener('click', ev => {
   const [a, ...r] = b.dataset.a.split(':');
   switch (a) {
     case 'tab': if (ui.tab === 'together' && r[0] !== 'together') sxPing(false);
-      ui.lift = null;
+      ui.lift = null; ui.liftBack = null;
       ui.tab = r[0]; ui.detail = null; ui.stack = []; ui.plan = null; ui.confirm = null; ui.free = false; ui.bank = false; ui.wod = null; ui.logEdit = null;
       if (r[0] === 'together') { ui.sxView = 'list'; sxOpen(); }
       render(); toTop(); break;
@@ -9820,7 +9913,12 @@ document.addEventListener('click', ev => {
       S.draft = null; save(); render(); toTop(); toast('Lett uke hoppet over. Du kjører én uke til.'); break;
     case 'ks': ksDo(r); break;
     case 'lift': ui.lift = r[0]; ui.liftN = 20; render(); toTop(); break;
-    case 'liftx': ui.lift = null; render(); toTop(); break;
+    case 'liftx': { const b = ui.liftBack; ui.lift = null; ui.liftBack = null;
+      // Åpnet fra økta: tilbake til samme øvelse, så pausen og neste sett står der de sto
+      if (b) { ui.tab = b.tab; render(); const el = b.at && document.getElementById(b.at); if (el && el.scrollIntoView) el.scrollIntoView({block: 'start'}); else toTop(); }
+      else { render(); toTop(); } break; }
+    case 'liftsee': { const card = b.closest && b.closest('[id^="exercise-"]');
+      ui.liftBack = {tab: ui.tab, at: card ? card.id : null, lbl: ui.summary ? 'oppsummeringen' : 'økta'}; ui.lift = r[0]; ui.liftN = 20; ui.tab = 'log'; render(); toTop(); break; }
     case 'liftper': ui.liftPer = r[0]; render(); break;
     case 'liftmore': ui.liftN = (ui.liftN || 20) + 40; render(); break;
     case 'wodshare': { const w = ckWod(r[0]); ui.wsh = ui.wsh && ui.wsh.ctx === r[0] && w && ui.wsh.tekst === w.tekst ? null : {ctx: r[0], tekst: w && w.tekst}; } if (ui.wsh && auth && !SX.loaded) sxLoad(true).finally(render); render(); break;

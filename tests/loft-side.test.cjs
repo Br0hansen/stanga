@@ -86,3 +86,21 @@ test('the session list shows twenty sessions and more on request', () => {
   h = f.run('vLog()');
   assert.equal((h.match(/class="tr lift-row"/g) || []).length, 25);
 });
+
+test('in the workout the lift name opens the lift page, and Tilbake returns to the workout', () => {
+  const f = fixture();
+  withHistory(f, [sq(2, 100, [5, 5, 5]), sq(4, 97.5, [5, 5, 5])]);
+  f.run('ui.tab="today";S.draft=buildSession(prog("sl5x5"),S.active);S.draft.go=Date.now()');
+  const h = f.run('vToday()');
+  assert.match(h, /<h2><button class="ex-name" data-a="liftsee:squat" aria-label="Knebøy: se tidligere økter">Knebøy/);
+  // A lift never logged before is plain text
+  assert.doesNotMatch(h, /data-a="liftsee:bench"/);
+  f.click('liftsee:squat');
+  assert.equal(f.state('ui.tab'), 'log');
+  assert.match(f.run('vLog()'), /‹ Tilbake til økta[\s\S]*Tidligere økter[\s\S]*Knebøy/);
+  f.click('liftx');
+  assert.equal(f.state('ui.tab'), 'today');
+  assert.equal(f.state('ui.lift'), null);
+  // The workout is untouched
+  assert.equal(f.state('!!S.draft.go'), true);
+});
