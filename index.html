@@ -1191,7 +1191,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 136;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 137;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5367,7 +5367,7 @@ function exAddBox(s){
       <div class="ex-add-f2">
         <div><label for="exAddSt" class="small">Settype</label><select id="exAddSt">${ST_ORDER.map(k => `<option value="${k}">${ST[k].n}</option>`).join('')}</select></div>
         ${s.ex.some(x => x.sets.some(y => y.d == null)) ? `<div><label for="exAddG" class="small">Supersett med</label><select id="exAddG"><option value="">Ingen</option>${s.ex.map((x, j) => x.sets.some(y => y.d == null)
-          ? `<option value="${j}">${esc(liftName(x.lift))}${grpLabel(s, x) ? ' (' + esc(grpLabel(s, x)) + ')' : ''}</option>` : '').join('')}</select></div>` : ''}
+          ? `<option value="${j}"${ui.exAdd.g === j ? ' selected' : ''}>${esc(liftName(x.lift))}${grpLabel(s, x) ? ' (' + esc(grpLabel(s, x)) + ')' : ''}</option>` : '').join('')}</select></div>` : ''}
       </div>
       <p class="small muted">Gjelder bare i dag. Programmet ditt endres ikke.</p>
       <div class="row"><button class="btn sm" data-a="exaddgo">Legg til</button><button class="btn ghost sm" data-a="exaddx">Avbryt</button></div></section>`;
@@ -5380,16 +5380,18 @@ function exAddBox(s){
     <div id="exAddRes" class="lib-res"></div>
     <div class="row"><button class="btn ghost sm" data-a="exaddx">Avbryt</button></div></section>`;
 }
-function exAddRes(q){
+// g: søket står under «Endre øvelse → Supersett» for øvelse g. Da åpner et treff «Legg til øvelse» med supersettet valgt.
+function exAddRes(q, g){
   const s = S.draft, t = String(q).replace(/[<>&"`]/g, '').trim().slice(0, 40); if (!s || !t) return '';
+  const pick = g != null ? 'exgrppick:' + g + ':' : 'exaddpick:', own1 = g != null ? 'exgrpown:' + g : 'exaddown';
   const used = exUsed(s), n = exNorm(t);
   const own = Object.keys(S.custom || {}).filter(k => LIFTS[k] && !used.has(k) && exNorm(LIFTS[k].n).includes(n)).slice(0, 4);
   const ids = exSearch(t, 12).filter(i => LIFTS[libKey(EXLIB[i])] && !used.has(libKey(EXLIB[i])) && !own.includes(libKey(EXLIB[i]))).slice(0, 8);
-  return own.map(k => `<button class="lib-hit" data-a="exaddpick:${k}"><b>${esc(LIFTS[k].n)}</b><small>Din egen øvelse</small></button>`).join('')
+  return own.map(k => `<button class="lib-hit" data-a="${pick}${k}"><b>${esc(LIFTS[k].n)}</b><small>Din egen øvelse</small></button>`).join('')
     + ids.map(i => { const r = EXLIB[i];
-      return `<button class="lib-hit" data-a="exaddpick:${libKey(r)}"><b>${esc(r[0])}</b><small>${esc(r[2])}${r[4] ? ' · ' + esc(r[4]) : ''}</small></button>`; }).join('')
+      return `<button class="lib-hit" data-a="${pick}${libKey(r)}"><b>${esc(r[0])}</b><small>${esc(r[2])}${r[4] ? ' · ' + esc(r[4]) : ''}</small></button>`; }).join('')
     + (own.length || ids.length ? '' : '<p class="small muted">Ingen treff i biblioteket.</p>')
-    + `<button class="lib-hit own" data-a="exaddown"><b>Lag «${esc(t)}» som ny øvelse</b><small>Uten vekt fra før</small></button>`;
+    + `<button class="lib-hit own" data-a="${own1}"><b>Lag «${esc(t)}» som ny øvelse</b><small>Uten vekt fra før</small></button>`;
 }
 // Velgeren i øvelseskortet: først hvilken øvelse, så vekta
 function exSwapBox(s, e, ei, touched){
@@ -6494,12 +6496,15 @@ function vExerciseOptions(s, e, ei){
 function exGrpBox(s, e, ei){
   const done = x => x.sets.every(y => y.d != null), m = grpOf(s, e);
   const cands = s.ex.map((x, j) => [x, j]).filter(([x, j]) => j !== ei && !done(x) && !(e.grp && x.grp === e.grp));
-  if (done(e) || (!cands.length && m.length < 2)) return '';
+  if (done(e)) return '';
   return `<div class="ex-grp"><span class="lbl">Supersett</span>
     ${m.length > 1 ? `<p class="small">${esc(grpLabel(s, e))} med ${esc(listNo(m.filter(x => x !== e).map(x => liftName(x.lift).toLowerCase())))}.</p>
       <button class="link ex-rm-l" data-a="grpleave:${ei}">Ta ut av ${grpName(m.length).toLowerCase()}et</button>` : ''}
     ${cands.length ? `<p class="small muted">${m.length > 1 ? 'Legg til en øvelse til i gruppen' : 'Ta settene vekselvis med'}. 15 sekunder mellom øvelsene, full pause etter runden. Gjelder bare i dag.</p>
-      <div class="plist">${cands.slice(0, 8).map(([x, j]) => `<button data-a="grpjoin:${j}:${ei}"><span><b>${esc(liftName(x.lift))}</b><small>${esc(setsLine(x))}</small></span>${chev}</button>`).join('')}</div>` : ''}</div>`;
+      <div class="plist">${cands.slice(0, 8).map(([x, j]) => `<button data-a="grpjoin:${j}:${ei}"><span><b>${esc(liftName(x.lift))}</b><small>${esc(setsLine(x))}</small></span>${chev}</button>`).join('')}</div>` : ''}
+    <label for="exGrpQ" class="small">${cands.length ? 'Eller søk etter en ny øvelse' : 'Søk etter en øvelse å ta i supersett med'}</label>
+    <input id="exGrpQ" class="txt" type="search" maxlength="40" placeholder="For eksempel face pull eller curl" autocomplete="off" data-exgrp="${ei}">
+    <div id="exGrpRes" class="lib-res"></div></div>`;
 }
 function exerciseMenuIndex(){
   const s = S.draft;
@@ -10357,6 +10362,14 @@ document.addEventListener('click', ev => {
     case 'exadd': if (S.draft) { ui.exAdd = {k: S.draft.started, T: null}; render(); const q = $('#exAddQ'); if (q) q.focus(); } break;
     case 'exaddx': ui.exAdd = null; render(); break;
     case 'exaddpick': if (ui.exAdd) { ui.exAdd.T = r[0] || null; render(); const f = $(ui.exAdd.T ? '#exAddW' : '#exAddQ'); if (f) f.focus(); } break;
+    // Fra «Endre øvelse → Supersett»: «Legg til øvelse» åpnes med øvelsen og supersettet valgt
+    case 'exgrppick': case 'exgrpown': { const s = S.draft, g = +r[0]; if (!s || !s.ex[g]) break;
+      let T = r[1];
+      if (a === 'exgrpown') { const nm = String(($('#exGrpQ') || {}).value || '').replace(/[<>&"`]/g, '').trim().slice(0, 40); if (!nm) break;
+        T = newId('c_'); S.custom = S.custom || {}; S.custom[T] = {n: nm, bar: 0}; mergeCustom(); save(); }
+      if (!LIFTS[T]) break;
+      exerciseMenuClear(); ui.exAdd = {k: s.started, T, g}; render();
+      { const box = $('.ex-add'); if (box && box.scrollIntoView) box.scrollIntoView({block: 'center'}); const f = $('#exAddW'); if (f) f.focus(); } break; }
     case 'exaddown': { const q = $('#exAddQ'), nm = String((q || {}).value || '').replace(/[<>&"`]/g, '').trim().slice(0, 40);
       if (!nm || !ui.exAdd) break;
       const k = newId('c_'); S.custom = S.custom || {}; S.custom[k] = {n: nm, bar: 0}; mergeCustom(); save();
@@ -10477,6 +10490,7 @@ document.addEventListener('input', ev => {
   else if (ev.target.dataset && ev.target.dataset.sxother) { const id = ev.target.dataset.sxother;
     if (S.sxOther && S.sxOther[id]) { S.sxOther[id] = {t: sxClean(ev.target.value)}; save(); } return; }
   else if (ev.target.id === 'exAddQ') { const r = $('#exAddRes'); if (r) r.innerHTML = exAddRes(ev.target.value); return; }
+  else if (ev.target.id === 'exGrpQ') { const r = $('#exGrpRes'); if (r) r.innerHTML = exAddRes(ev.target.value, +ev.target.dataset.exgrp); return; }
   else if (ev.target.id === 'exSwQ') { const r = $('#exSwRes'); if (r) r.innerHTML = exSwRes(ev.target.value, +ev.target.dataset.exsw); return; }
   else if (ev.target.id === 'swLib') { const r = $('#swLibRes'); if (r) r.innerHTML = libResHTML(ev.target.value, ev.target.dataset.swlib); return; }
   else if (ev.target.dataset && ev.target.dataset.pbrep) {

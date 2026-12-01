@@ -163,3 +163,19 @@ test('own program editor: set type, tempo and link are saved and survive sharing
   assert.equal(c.days[0].ex[1].link, true);
   assert.equal(c.days[0].ex[1].st, undefined);
 });
+
+test('Endre øvelse → Supersett can search the library, and the pick opens Legg til øvelse with the superset chosen', () => {
+  const f = fixture();
+  f.run('S.draft.go=Date.now()');
+  const box = f.run('exGrpBox(S.draft,S.draft.ex[1],1)');
+  assert.match(box, /Eller søk etter en ny øvelse[\s\S]*id="exGrpQ"[^>]*data-exgrp="1"/);
+  const res = f.run('exAddRes("flies",1)');
+  assert.match(res, /data-a="exgrppick:1:l_dumbbell_flyes"/);
+  assert.match(res, /data-a="exgrpown:1"/);
+  f.click('exgrppick:1:l_dumbbell_flyes');
+  assert.deepEqual(f.state('[ui.exAdd.T,ui.exAdd.g]'), ['l_dumbbell_flyes', 1]);
+  assert.match(f.run('exAddBox(S.draft)'), /<option value="1" selected>Benkpress/);
+  // The search is there even when there is nothing else in the workout to link to
+  f.run('S.draft.ex.forEach((e,i)=>{if(i!==1)e.sets.forEach(x=>x.d=x.t)})');
+  assert.match(f.run('exGrpBox(S.draft,S.draft.ex[1],1)'), /Søk etter en øvelse å ta i supersett med/);
+});
