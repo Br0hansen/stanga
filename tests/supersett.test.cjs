@@ -179,3 +179,25 @@ test('Endre øvelse → Supersett can search the library, and the pick opens Leg
   f.run('S.draft.ex.forEach((e,i)=>{if(i!==1)e.sets.forEach(x=>x.d=x.t)})');
   assert.match(f.run('exGrpBox(S.draft,S.draft.ex[1],1)'), /Søk etter en øvelse å ta i supersett med/);
 });
+
+test('Legg til øvelse: a superset of two new exercises, the second is searched after the first is added', () => {
+  const f = fixture();
+  f.run('S.draft.go=Date.now()');
+  f.click('exadd'); f.click('exaddpick:l_dumbbell_flyes');
+  assert.match(f.run('exAddBox(S.draft)'), /<option value="new">\+ En ny øvelse/);
+  const field = (id, value) => f.nodes.set(id, {value, focus(){}, dataset: {}});
+  field('#exAddN', '3'); field('#exAddR', '12'); field('#exAddW', '10'); field('#exAddSt', 'normal'); field('#exAddG', 'new');
+  f.click('exaddgo');
+  const j = f.state('S.draft.ex.findIndex(x=>x.lift==="l_dumbbell_flyes")');
+  assert.ok(j > -1, 'the first is added');
+  assert.deepEqual(f.state('[ui.exAdd.T,ui.exAdd.g]'), [null, j]);
+  assert.match(f.run('exAddBox(S.draft)'), /Velg øvelsen som skal i supersett med flies med manualer/);
+  f.click('exaddpick:l_triceps_pushdown');
+  assert.match(f.run('exAddBox(S.draft)'), new RegExp(`<option value="${j}" selected>Flies med manualer`));
+  field('#exAddG', String(j)); field('#exAddW', '20');
+  f.click('exaddgo');
+  const k = f.state('S.draft.ex.findIndex(x=>x.lift==="l_triceps_pushdown")');
+  assert.equal(k, j + 1);
+  assert.equal(f.state(`S.draft.ex[${j}].grp`), f.state(`S.draft.ex[${k}].grp`));
+  assert.equal(f.state(`grpLabel(S.draft,S.draft.ex[${k}])`), 'Supersett A2');
+});

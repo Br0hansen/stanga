@@ -1191,7 +1191,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 137;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 138;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5355,7 +5355,8 @@ function exAdd(T, n, r, W, gi = -1, st = 'normal'){
 }
 function exAddBox(s){
   const T = ui.exAdd.T;
-  const h = `<section class="box ex-sw ex-add" aria-live="polite"><span class="lbl">Legg til i dagens økt</span>`;
+  const gx = ui.exAdd.g != null && s.ex[ui.exAdd.g];   // velger øvelse to (eller tre) i et supersett
+  const h = `<section class="box ex-sw ex-add" aria-live="polite"><span class="lbl">${gx && !T ? 'Velg øvelsen som skal i supersett med ' + esc(liftName(gx.lift).toLowerCase()) : 'Legg til i dagens økt'}</span>`;
   if (T && LIFTS[T]) {
     const d = exAddDef(T);
     return h + `<div class="ex-sw-pick"><b>${esc(liftName(T))}</b><button class="link" data-a="exaddpick:">Velg en annen</button></div>
@@ -5366,8 +5367,9 @@ function exAddBox(s){
       </div>
       <div class="ex-add-f2">
         <div><label for="exAddSt" class="small">Settype</label><select id="exAddSt">${ST_ORDER.map(k => `<option value="${k}">${ST[k].n}</option>`).join('')}</select></div>
-        ${s.ex.some(x => x.sets.some(y => y.d == null)) ? `<div><label for="exAddG" class="small">Supersett med</label><select id="exAddG"><option value="">Ingen</option>${s.ex.map((x, j) => x.sets.some(y => y.d == null)
-          ? `<option value="${j}"${ui.exAdd.g === j ? ' selected' : ''}>${esc(liftName(x.lift))}${grpLabel(s, x) ? ' (' + esc(grpLabel(s, x)) + ')' : ''}</option>` : '').join('')}</select></div>` : ''}
+        <div><label for="exAddG" class="small">Supersett med</label><select id="exAddG"><option value="">Ingen</option>${s.ex.map((x, j) => x.sets.some(y => y.d == null)
+          ? `<option value="${j}"${ui.exAdd.g === j ? ' selected' : ''}>${esc(liftName(x.lift))}${grpLabel(s, x) ? ' (' + esc(grpLabel(s, x)) + ')' : ''}</option>` : '').join('')}
+          <option value="new">+ En ny øvelse (velg den etterpå)</option></select></div>
       </div>
       <p class="small muted">Gjelder bare i dag. Programmet ditt endres ikke.</p>
       <div class="row"><button class="btn sm" data-a="exaddgo">Legg til</button><button class="btn ghost sm" data-a="exaddx">Avbryt</button></div></section>`;
@@ -10381,6 +10383,10 @@ document.addEventListener('click', ev => {
       if (!(rp >= 1 && rp <= 50)) { fieldErr($('#exAddR'), 'Velg 1–50 reps'); break; }
       if (!(W >= 0 && W <= 1000)) { fieldErr($('#exAddW'), 'Skriv inn en vekt, eller 0 for kroppsvekt'); break; }
       const gv = ($('#exAddG') || {}).value, stv = ($('#exAddSt') || {}).value;
+      // «En ny øvelse»: den første legges til, og skjemaet åpnes igjen for øvelsen som skal i supersett med den
+      if (gv === 'new') { exAdd(T, n, rp, W, -1, ST[stv] ? stv : 'normal'); const s = S.draft, j = s ? s.ex.findIndex(x => x.lift === T) : -1;
+        if (j > -1) { ui.exAdd = {k: s.started, T: null, g: j}; render(); const q = $('#exAddQ'); if (q) q.focus(); toast(liftName(T) + ' er lagt til. Søk etter øvelsen som skal i supersett med den.'); }
+        break; }
       exAdd(T, n, rp, W, gv === '' || gv == null ? -1 : +gv, ST[stv] ? stv : 'normal'); break; }
     case 'exopen': { const o = ui.exOpen = ui.exOpen || {}; o[r[0]] = !o[r[0]]; render(); break; }
     case 'restscale': S.settings.restScale = +r[0]; save(); render(); break;
