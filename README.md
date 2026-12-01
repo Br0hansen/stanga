@@ -65,6 +65,18 @@ Uten aktivt program starter **I dag** med fire spørsmål, ett om gangen: **Hva 
 - **Startvektene** velges på programsiden under «Hvor starter du?»: **Tom stang** (nybegynnerprogrammene, markløft med 10 kg per side), **Et sett jeg klarte nylig** (vekt × reps gir et anslag på 1RM, Epley, regnet opp til 12 reps) eller **Jeg vet maksløftene mine**. Feltene er tomme til du har valgt eller skrevet noe, eller fylt med maksløftene du har lagret fra før. «Første økt blir» står åpent rett over **Aktiver program**. Bakgrunnsstoffet om programmet ligger bak raden «Om programmet, forskningen og øktene».
 - **Hele planen** vises på programsiden før du aktiverer. I **Program**-fanen står uka du er i og neste, og **Vis alle uker** viser resten. Hver økt viser alle løftene med vekt. Fullførte økter står i blått. Planen viser vektene hvis alt går som planlagt, fullførte økter viser det du faktisk løftet, og resten oppdateres etter hver økt. Programmer uten fast slutt vises 12 uker fram.
 
+## Ta en annen økt i dag
+
+Før økta er startet, står **Ta en annen økt i dag** ved siden av «Hopp over økta» på I dag. Du velger en av de to neste øktene i planen, med vektene planen gir. Dagens økt blir **utsatt**: den kommer rett etter, og så fortsetter programmet der det var. Ingen økter hoppes over, og ingen vekter går tapt.
+
+- **Eksempel:** I dag står Økt A, og du tar Økt B. I morgen (neste gang du trener) står Økt A, og etter den fortsetter planen som før. Velger du økta to plasser fram, blir rekkefølgen den, så de to du hoppet forbi, og så videre.
+- Hver økt beholder sin egen plass i programmet, så uke, prosent og progresjon stemmer, også i programmer med uker som Hybrid Hypertrophy.
+- **Angre:** Før du har startet, står «Ta Økt A i dag likevel». Etter at økta er fullført, angres den ved å slette den i loggen, som før. Byttet kommer da tilbake slik det var.
+- Én utsatt økt om gangen. En økt som er den samme som dagens (Økt A to plasser fram i StrongLifts), tilbys ikke. Hopper du over den flyttede økta, er den utsatte neste.
+- **Hele planen** viser den utsatte økta med «Utsatt», og den flyttede som gjort på sin egen plass.
+- Ikke i ATHX og egne programmer med faste ukedager, der kalenderen bestemmer. Der kan du allerede ta en økt på en hviledag.
+- Teknisk: `S.active.post = {i, j, back}` (økt i utsatt, økt j først). `idxNext` flytter `a.idx` etter hver fullførte eller hoppede økt, og brukes også av `simulate`, Sammen og omregningen når du endrer en økt i loggen.
+
 ## Endre og slette økter i loggen
 
 Trykk på en økt under **Fremgang** for å åpne den. Nederst står **Endre** og **Slett**.
@@ -372,7 +384,7 @@ Vil du legge til et nytt program som bruker en eksisterende regel, holder det å
 
 ## Kontroll av endringer
 
-Kjør `node --test tests/*.test.cjs`. Testene dekker progresjonen i Hybrid Hypertrophy (`hybrid-hypertrophy`), kort start (`kort-start`), deling av metcon (`metcon-deling`), siden per løft (`loft-side`), Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
+Kjør `node --test tests/*.test.cjs`. Testene dekker bytte av økt (`bytt-okt`), progresjonen i Hybrid Hypertrophy (`hybrid-hypertrophy`), kort start (`kort-start`), deling av metcon (`metcon-deling`), siden per løft (`loft-side`), Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
 
 ### Simulering av Pete Plan
 

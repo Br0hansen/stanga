@@ -1166,7 +1166,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 132;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 133;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5012,10 +5012,49 @@ function finish(){
     cond: s.cond ? {title:s.cond.title, lines:s.cond.lines, res:s.cond.res || {}} : undefined,
     ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
   if (g) { S.draft = S.parked || null; delete S.parked; }   // din egen økt kommer tilbake slik du forlot den
-  else { keepOneUndo(); S.active.idx++; S.draft = null; }
+  else { keepOneUndo(); idxNext(S.active); S.draft = null; }
   ui.summary = {day:s.day, notes, vol, prs};
   ui.rest = null; updateRest();
   save(); render(); toTop();
+}
+
+/* ---------- Ta en annen økt i dag ----------
+   Før økta er startet, kan du ta en av de to neste øktene i stedet. Dagens økt blir utsatt og kommer rett etterpå.
+   a.post = {i, j, back}: økt i er utsatt, økt j tas først. Rekkefølgen blir j, i, i+1 … j−1, j+1.
+   idxNext flytter a.idx etter hver økt (fullført eller hoppet over). Den brukes også av «Hele planen», Sammen og omregningen
+   når du endrer en økt i loggen, så alle følger samme rekkefølge. Progresjonen bruker plassen til økta (a.idx), så uke og dag stemmer.
+   Ikke i ATHX og egne programmer med faste ukedager, der det er kalenderen som bestemmer. */
+function idxNext(a){
+  a.idx++;
+  const q = a.post; if (!q) return;
+  if (!q.back && a.idx === q.j + 1) { q.back = 1; a.idx = q.i; }   // den flyttede økta er tatt: den utsatte er neste
+  else if (q.back && a.idx >= q.j) { a.idx = q.j + 1; delete a.post; }   // tilbake der vi var
+}
+function canSwapDay(p, a, s){
+  if (!p || !a || a.post || !s || s.guest || s.go || s.ex.some(e => e.sets.some(x => x.d != null) || (e.wuDone || []).length)) return false;
+  if (p.prog === 'athx' || (p.prog === 'user' && p.user.sched.mode === 'week')) return false;
+  return swapOpts(p, a).length > 0;
+}
+// De to neste øktene i planen, med vektene planen gir hvis du klarer øktene før.
+// En økt som er den samme som dagens (Økt A to plasser fram i StrongLifts), er ikke et ekte valg og står ikke.
+const swapOpts = (p, a) => { const f = simulate(p, Object.assign(clone(a), {post: undefined}), 3), same = (x, y) => x.s.day === y.s.day && x.s.sub === y.s.sub;
+  return f.slice(1).filter((x, k, l) => f[0] && !same(x, f[0]) && !l.slice(0, k).some(y => same(x, y))); };
+const postDay = (p, a) => buildSession(p, Object.assign(clone(a), {idx: a.post.i, post: undefined})).day;
+function swapDay(j){
+  const a = S.active, p = a && prog(a.programId), s = S.draft;
+  if (!canSwapDay(p, a, s) || !swapOpts(p, a).some(f => f.idx === j)) return;
+  const was = s.day;
+  a.post = {i: a.idx, j}; a.idx = j;
+  S.draft = null; ui.confirm = null; ui.summary = null; save(); render(); toTop();
+  toast(S.draft ? S.draft.day + ' i dag. ' + was + ' blir neste økt.' : was + ' er utsatt.');
+}
+// Angre før du har startet: dagens økt tilbake
+function swapBack(){
+  const a = S.active, s = S.draft;
+  if (!a || !a.post || a.post.back || (s && (s.go || s.ex.some(e => e.sets.some(x => x.d != null))))) return;
+  a.idx = a.post.i; delete a.post;
+  S.draft = null; ui.confirm = null; save(); render(); toTop();
+  toast(S.draft ? S.draft.day + ' i dag igjen' : 'Rekkefølgen er som før');
 }
 
 // Hopp over dagens økt: ingen progresjon, vektene står som de er. Økta logges som hoppet over,
@@ -5026,7 +5065,7 @@ function skipSession(){
     ex: exAll(s).map(e => ({lift:e.lift, tag:e.tag, sets:e.sets.map(x => ({t:x.t, w:x.w, d:null}))})), undo: undoPoint(false)});
   keepOneUndo();
   if (p.prog === 'user') userAdvance(p, S.active, s);
-  S.active.idx++;
+  idxNext(S.active);
   S.draft = null; ui.confirm = null; ui.summary = null;
   ui.rest = null; updateRest();
   save(); render(); toTop(); toast(s.day + ' er hoppet over');
@@ -5253,7 +5292,9 @@ const undoPoint = pete => ({active: clone(S.active), pete: pete ? clone(S.pete) 
 // De siste øktene beholder kopien, så en tidligere økt kan rettes i loggen (se leRedo). Bare den nyeste kan angres helt.
 function keepOneUndo(){ let n = 0; S.history.forEach(h => { if (h.undo && ++n > UNDO_KEEP) delete h.undo; }); }
 // Kan økta angres? Bare hvis programmet fortsatt står der økta forlot det.
-const canUndo = h => !!(h && h.undo && S.active && S.active.programId === h.programId && S.active.idx === h.idx + 1);
+// Programmet står der økta flyttet det: neste plass etter økta, regnet med idxNext, så en utsatt økt (a.post) også stemmer
+const canUndo = h => { if (!(h && h.undo && h.undo.active && S.active && S.active.programId === h.programId)) return false;
+  const n = clone(h.undo.active); idxNext(n); return S.active.idx === n.idx; };
 // Kjører du samme økt som en venn, ligger din egen økt til side i S.parked til engangsøkta er ferdig
 const ownDraft = () => S.draft && S.draft.guest ? S.parked : S.draft;
 function dropOwnDraft(){ if (S.draft && S.draft.guest) S.parked = null; else S.draft = null; }
@@ -5300,7 +5341,7 @@ function leRun(p, x, ex, a){
   // Progresjonen ble regnet før økta kom i loggen, så verken den eller nyere økter skal være med nå heller
   const all = S.history; S.history = all.slice(all.indexOf(x) + 1);
   try { progress(p, a, s); } finally { S.history = all; }
-  a.idx++;
+  idxNext(a);
   return {a, plan};
 }
 // Hele kjeden fra økta h (med settene ex) til i dag. before[j] er programmet før nyere økt j.
@@ -5309,7 +5350,7 @@ function leChain(p, h, ex, nw){
   let a = r.a; const before = [], plans = [];
   for (const x of nw) {
     before.push(clone(a));
-    if (x.skipped) { a.idx++; plans.push(null); continue; }
+    if (x.skipped) { idxNext(a); plans.push(null); continue; }
     const q = leRun(p, x, x.ex, a); if (!q) return null;
     a = q.a; plans.push(q.plan);
   }
@@ -5895,7 +5936,7 @@ function simulate(p, a0, n){
     s.ex.forEach(e => { e.sets.forEach(x => x.d = x.t); e.rpe = 7; e.q = 'god'; });
     // ATHX styres av anslag fra ekte økter, så planen viser vektene ut fra arbeidsmaksen i dag
     if (p.prog !== 'athx') progress(p, a, s);
-    a.idx++;
+    idxNext(a);
   }
   return out;
 }
@@ -5929,13 +5970,16 @@ function vPlan(){
 function planWeeks(P, p, a, short){
   const per = planPer(p, a), ax = p.prog === 'athx', tot = totalOf(p, a);
   const N = tot || Math.max(12 * per, a.idx + 4 * per);
-  const doneH = P.active ? S.history.filter(h => h.programId === p.id && !h.free && h.date >= a.startedAt).reverse().slice(-a.idx) : [];
-  // ATHX kan hoppe fram i kalenderen, så økta husker sin egen plass (idx)
-  const rows = doneH.map((h, k) => ({k: ax && h.idx != null ? h.idx : k, done:!h.skipped, skipped:!!h.skipped, day:h.day, sub:h.sub, ex:h.ex, cond:h.cond, wod:h.wod, mcPlan:h.mcPlan}));
-  simulate(p, a, N - a.idx).forEach(f => {
+  // En økt tatt før en utsatt økt (a.post) er gjort, selv om plassen er etter a.idx
+  const pq = P.active && a.post, nDone = a.idx + (pq && pq.back ? 1 : 0);
+  const doneH = P.active && nDone ? S.history.filter(h => h.programId === p.id && !h.free && h.date >= a.startedAt).reverse().slice(-nDone) : [];
+  // ATHX kan hoppe fram i kalenderen, og en utsatt økt bytter rekkefølge, så da husker økta sin egen plass (idx)
+  const rows = doneH.map((h, k) => ({k: (ax || pq) && h.idx != null ? h.idx : k, done:!h.skipped, skipped:!!h.skipped, day:h.day, sub:h.sub, ex:h.ex, cond:h.cond, wod:h.wod, mcPlan:h.mcPlan}));
+  simulate(p, a, N - nDone).forEach(f => {
     const s = P.active && f.idx === a.idx && ownDraft() ? ownDraft() : f.s;
-    rows.push({k: f.idx, done:false, next: P.active && f.idx === a.idx, day:s.day, sub:s.sub, ex:s.ex, cond:s.cond, wod:s.wod, mcPlan:s.mcPlan, boxes:s.boxes});
+    rows.push({k: f.idx, done:false, next: P.active && f.idx === a.idx, post: pq && f.idx === pq.i && f.idx !== a.idx, day:s.day, sub:s.sub, ex:s.ex, cond:s.cond, wod:s.wod, mcPlan:s.mcPlan, boxes:s.boxes});
   });
+  if (pq) rows.sort((x, y) => x.k - y.k);
   const weeks = [];
   rows.forEach(r => { const w = Math.floor(r.k / per); (weeks[w] = weeks[w] || []).push(r); });
   // Uka står i overskriften, så «Uke 9 av 12» trengs ikke på hver økt
@@ -5958,7 +6002,7 @@ function planWeeks(P, p, a, short){
       <div class="list">${list.map((r, i) => {
       const sub = common ? '' : subs[i], [dl, dn] = dayParts(r.day), mc = mcFirst(r);
       return `<details class="box acc plan-s${r.done ? ' done-s' : ''}${r.skipped ? ' skip-s' : ''}${r.next ? ' next-s' : ''}"${r.next ? ' open' : ''}>
-        <summary><span class="ps"><span class="ps-top"><span class="ps-name">${dl ? `<small>${esc(dl)}</small>` : ''}<b>${esc(dn)}</b></span>${r.done ? '<span class="pill">Gjort</span>' : r.skipped ? '<span class="pill">Hoppet over</span>' : r.next ? `<span class="pill on">${inProgress ? 'Pågår' : 'Neste'}</span>` : ''}</span>
+        <summary><span class="ps"><span class="ps-top"><span class="ps-name">${dl ? `<small>${esc(dl)}</small>` : ''}<b>${esc(dn)}</b></span>${r.done ? '<span class="pill">Gjort</span>' : r.skipped ? '<span class="pill">Hoppet over</span>' : r.next ? `<span class="pill on">${inProgress ? 'Pågår' : 'Neste'}</span>` : r.post ? '<span class="pill">Utsatt</span>' : ''}</span>
           ${sub ? `<span class="ps-sub">${esc(sub)}</span>` : ''}
           ${r.ex.length ? `<span class="ps-ex">${r.ex.map(e => exRow(e, r.done)).join('')}</span>` : r.cond ? `<span class="ps-ex"><span class="ps-ln"><span>${esc(r.cond.title)}</span></span></span>` : ''}
           ${mc ? `<span class="ps-mc">Metcon · ${esc(mc)}</span>` : ''}</span></summary>
@@ -6421,7 +6465,7 @@ function vTodayBefore(p, s){
 function vTodayLeave(p, s, g, tot, anyTouched){
   let h = '';
   if (ui.confirm === 'skipday') {
-    const a1 = JSON.parse(JSON.stringify(S.active)); a1.idx++;
+    const a1 = JSON.parse(JSON.stringify(S.active)); idxNext(a1);
     const next = tot && a1.idx >= tot ? null : buildSession(p, a1);
     const lifts = [...new Set(exAll(s).map(e => liftName(e.lift)))].map((n, i) => i ? n.toLowerCase() : n);
     h += `<section class="box skipbox" aria-live="polite"><p><b>Hoppe over ${esc(s.day)}?</b></p>
@@ -6436,7 +6480,21 @@ function vTodayLeave(p, s, g, tot, anyTouched){
       <div class="row"><button class="btn danger sm" data-a="guestquit">Ja, avbryt</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`
     : `<div class="links"><button class="link" data-a="confirm:guestquit">Avbryt økta</button></div>`;
   // Planen ligger under Program og fri økt under Fremgang, så her står bare det som gjelder dagens økt
-  else if (ui.confirm !== 'skipday') h += `<div class="links"><button class="link" data-a="confirm:skipday">Hopp over økta</button></div>`;
+  else {
+    const a = S.active, swap = canSwapDay(p, a, s);
+    if (ui.confirm === 'swapday' && swap) h += `<section class="box skipbox" aria-live="polite"><p><b>Hvilken økt vil du ta i dag?</b></p>
+      <div class="plist">${swapOpts(p, a).map(f => `<button data-a="swapday:${f.idx}"><span><b>${esc(f.s.day)}</b><small>${esc(f.s.ex.slice(0, 3).map(e => { const t = Math.max(...e.sets.map(x => x.w)); return liftName(e.lift) + (t > 0 ? ' ' + fmt(t) + ' kg' : ''); }).join(' · '))}</small></span>${chev}</button>`).join('')}</div>
+      <p class="small">${esc(s.day)} blir neste økt, så du tar den neste gang du trener. Etterpå fortsetter programmet som før, og ingen økter eller vekter går tapt.${s.wod ? ' Metconen du har valgt, følger ikke med.' : ''}</p>
+      <button class="btn ghost sm" data-a="cancel">Avbryt</button></section>`;
+    // Byttet, men ikke startet: si hva som skjedde, og la det angres
+    if (a && a.post && !a.post.back && !s.go && !anyTouched) h += `<p class="small muted swap-note">Du tar ${esc(s.day)} i stedet for ${esc(postDay(p, a))}, som blir neste økt.</p>`;
+    if (a && a.post && a.post.back) h += `<p class="small muted swap-note">${esc(s.day)} ble utsatt sist. Etterpå fortsetter programmet der det var.</p>`;
+    const links = [];
+    if (a && a.post && !a.post.back && !s.go && !anyTouched) links.push(`<button class="link" data-a="swapback">Ta ${esc(postDay(p, a))} i dag likevel</button>`);
+    else if (swap && ui.confirm !== 'swapday') links.push(`<button class="link" data-a="confirm:swapday">Ta en annen økt i dag</button>`);
+    if (ui.confirm !== 'skipday') links.push(`<button class="link" data-a="confirm:skipday">Hopp over økta</button>`);
+    h += `<div class="links">${links.join('')}</div>`;
+  }
   return h;
 }
 // Planlegging før økta: samme øvelsesmeny, øvelsesvelger og metconflyt som i den aktive økta.
@@ -9955,6 +10013,8 @@ document.addEventListener('click', ev => {
     case 'ck': ckAct(r); break;
     case 'finish': ui.confirm = null; finish(); break;
     case 'skipday': if (S.active && S.draft) skipSession(); break;
+    case 'swapday': swapDay(+r[0]); break;
+    case 'swapback': swapBack(); break;
     case 'dismiss': ui.summary = null; render(); break;
     case 'startday': if (S.draft) { S.draft.go = Date.now(); ui.confirm = null; save(); render(); followExercise(todayCurrent(S.draft)); } break;
     case 'skip': ui.rest = null; updateRest(); break;
