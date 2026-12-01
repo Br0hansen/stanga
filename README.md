@@ -375,6 +375,7 @@ Oppdater Burgener Strength HQ-dataene med `node scripts/import-burgener-program.
 ## Når du endrer koden
 
 1. Endre `index.html` og øk `APP_VERSION` øverst i skriptet med 1.
+   - **Ingen zoom:** Alle felt (input, select, textarea) skal ha minst 16 px skrift, ellers zoomer iPhone inn når du trykker i dem. Grunnregelen `input,select,textarea{font-size:16px}` og stilen `.txt` står øverst i CSS-en, og viewport har `maximum-scale=1, user-scalable=no`. `tests/zoom.test.cjs` feiler hvis et felt får mindre skrift.
 2. Last opp `index.html`. Du trenger ikke endre `sw.js`.
 3. Appen henter nyeste versjon hver gang den åpnes med nett, og sjekker også når den vekkes fra bakgrunnen. Ingen trenger å skrive versjon i adressen. Versjonsnummeret står nederst under Innstillinger.
 
