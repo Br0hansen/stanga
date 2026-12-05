@@ -1001,6 +1001,8 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .ck-strip i.rest{background:var(--kond)}
 .ck-strip i.open,.ck-strip i.up{background:repeating-linear-gradient(45deg,var(--ink) 0 3px,transparent 3px 6px)}
 .ck-start{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;padding:19px 18px}
+/* Start står fast nederst, så den er i tommelsonen uansett hvor mange blokker oppsettet har */
+.ck-start{position:sticky;bottom:12px;z-index:2;box-shadow:0 0 0 12px var(--iron),0 40px 0 12px var(--iron)}
 .ck-end .ck-face{padding-top:0}
 .ck-end .ck-t{font-size:96px}
 .mine-form .txt{width:100%;box-sizing:border-box;background:var(--iron);border:1px solid var(--line);border-radius:3px;color:var(--chalk);font:500 16px var(--face);padding:11px 12px}
@@ -1154,6 +1156,74 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
   .today-pause .link{font-size:11px;min-width:84px}
   .today-warmup{padding-inline:12px}
 }
+/* Dokken: hovedhandlingen og pauseklokka står fast nederst i I dag, rett over fanene. Knappen flytter seg aldri. */
+.wrap:has(>.dock){padding-bottom:0}
+.dock{position:sticky;bottom:0;z-index:20;margin:8px calc(-1*max(12px,env(safe-area-inset-left,0px))) 0;padding:10px 12px 12px;background:var(--iron);border-top:1px solid var(--line);display:grid;gap:10px;box-shadow:0 -14px 24px -12px rgba(0,0,0,.55)}
+.dock-act{display:flex;align-items:stretch;gap:8px}
+.dock-act .btn{flex:1;min-width:0;margin:0;min-height:60px;font-size:19px}
+.dock-act .step{flex:none;width:60px;height:60px;font-size:30px;background:var(--iron-2);box-shadow:inset 0 0 0 1px var(--line)}
+.dock-act .step:disabled{opacity:.3;cursor:default}
+.dock .today-pause{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto;height:auto;padding:0 0 12px;background:none;border:0;gap:8px}
+.dock .today-pause.idle{display:none}
+.dock .today-rest-face{grid-row:1;display:flex;align-items:baseline;gap:10px}
+.dock .today-rest-face span{order:2;margin:0;font-size:13px}
+.dock .today-rest-face b{font-size:64px;line-height:.9}
+.dock-btn{appearance:none;grid-row:1;align-self:center;min-height:48px;padding:0 14px;border:1px solid var(--line);background:transparent;color:var(--chalk);border-radius:12px;font:600 14px var(--face);cursor:pointer;white-space:nowrap}
+.dock .today-rest-rule{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.dock .today-rest-rule i{height:3px;background:var(--chalk)}
+.today-x{font:500 34px/1 var(--face);color:var(--ink-2);margin:0 2px 0 8px;align-self:center}
+.today-weight b.today-xr{font-size:56px}
+:root[data-theme="ny"] .dock .today-pause{background:none}
+:root[data-theme="ny"] .dock .today-rest-rule i{background:#F2C94C}
+@media(max-width:359px){.dock .today-rest-face b{font-size:52px}.dock-btn{padding:0 10px;font-size:13px}}
+.dock #todayRestAdd,.dock #todayRestSkip{grid-row:1}
+.dock .today-rest-rule{grid-column:1/-1;grid-row:2;position:static}
+.dock .today-pause{padding-bottom:2px;row-gap:10px}
+.today-stage{font:700 15px/1.2 var(--face);color:var(--ink);margin:0 0 8px}
+.today-last{margin:10px 0 0;font-size:14px;color:var(--ink-2)}
+.today-last span{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:var(--press);color:var(--ink);font-size:12px;font-weight:600}
+.today-ex.now .ex-head{align-items:center;padding-bottom:6px}
+.wrap>details.about+.dock{margin-top:14px}
+.dock-note{margin:0;font-size:13px;line-height:1.35;color:var(--chalk-2);text-align:center}
+.dock .today-pause{grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}
+.dock .today-rest-face{display:grid;gap:2px}
+.dock .today-rest-face span{order:0;font-size:12px}
+.dock .today-rest-face b{font-size:56px}
+.dock #todayRestSub{grid-row:1}
+.dock-btn{min-width:56px;padding:0 12px;font-variant-numeric:tabular-nums}
+.stage[data-rest="over"] .dock #todayRestTime,.stage[data-rest="over"] .dock #todayRestLabel{color:var(--chalk)}
+.stage[data-rest="over"] .dock #todayRestSub{visibility:hidden}
+.dock .ferr{margin:0;text-align:center}
+/* Programbyggeren: en lagt til øvelse ser trykkbar ut */
+button.pe-ex{position:relative;padding-right:64px;min-height:52px}
+button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transform:translateY(-50%);font:600 13px var(--face);color:var(--chalk-2)}
+.rest-r1 .rest-go{flex:1;min-width:0;height:auto;min-height:44px;display:flex;align-items:center;gap:10px;padding:0;border:0;text-align:left}
+.rest-go>b{font:800 38px/1 var(--face);font-stretch:66%;font-variant-numeric:tabular-nums;min-width:2.6ch;flex:none}
+.rest-go>span{flex:1;min-width:0;font:400 13px var(--face);color:var(--chalk-2)}
+.rest-go::after{content:"Til økta ›";font:600 13px var(--face);color:var(--chalk-2);white-space:nowrap;padding-right:4px}
+.stage[data-rest="warn"] .rest-go>b,.stage[data-rest="warn"] .rest-go>span{color:var(--miss)}
+.stage[data-rest="over"] .rest-go>span{color:var(--chalk)}
+.rest-in{border-radius:14px}
+.rest-r1 button{border-radius:12px}
+.dock-act .btn{white-space:nowrap}
+@media(max-width:359px){.dock-act .step{width:52px}.dock-act .btn{font-size:17px}.rest-go::after{content:"›"}}
+@media(max-width:359px){.rest-go>span{display:none}.rest-go::after{content:"Til økta ›";margin-left:auto}}
+/* Pausen er over: streken står hel og hvit, så det synes uten lyd */
+.stage[data-rest="over"] .dock .today-rest-rule{background:var(--chalk)}
+/* Hjørnene i dokken følger temaet: skarpe i arkene, runde i Redesign */
+.dock-btn,.rest-in,.rest-r1 button{border-radius:4px}
+:root[data-theme="ny"] :is(.dock-btn,.rest-r1 button){border-radius:12px}
+:root[data-theme="ny"] .rest-in{border-radius:14px}
+:root[data-theme="ny"] .dock-act .step{border-radius:14px}
+.step.wide{width:auto;padding:0 14px;font-size:15px;font-weight:600;white-space:nowrap}
+.today-ex{scroll-margin-bottom:12px}
+.rpe .seg.num{display:grid;grid-template-columns:repeat(4,1fr)}
+.rpe .seg.num button{min-height:44px}
+/* Dokken dekker bunnen av skjermen. Det som rulles fram, skal stoppe over den. */
+.scroller:has(.dock){scroll-padding-bottom:196px}
+.dock-act .btn{display:grid;align-content:center;justify-items:center;gap:3px;padding-block:8px}
+.dock-act .btn small{font:500 13px/1.1 var(--face);opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-row.h-mid{align-items:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -1163,7 +1233,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
   <div class="scroller" id="scroller"><main class="wrap" id="view"></main></div>
   <div class="rest-flash" id="restFlash" aria-hidden="true"></div>
   <div class="rest" id="rest" hidden><div class="rest-in">
-    <div class="rest-r1"><b id="restB" role="timer" aria-label="Pause">1:30</b><span id="restL">av 1:30</span><button data-a="restadd:30" aria-label="30 sekunder lengre pause">+30 s</button><button data-a="skip">Start nå</button></div>
+    <div class="rest-r1"><button class="rest-go" data-a="tab:today" aria-label="Gå til økta"><b id="restB" role="timer" aria-label="Pause">1:30</b><span id="restL">av 1:30</span></button><button data-a="restadd:30" aria-label="30 sekunder lengre pause">+30</button><button data-a="skip" aria-label="Avslutt pause">Avslutt</button></div>
     <div class="ruler" aria-hidden="true"><i></i></div>
   </div></div>
   <div class="rest ckbar" id="ckBar" hidden></div>
@@ -1191,7 +1261,7 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 138;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 139;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -3869,9 +3939,9 @@ function findRecords(s){
 }
 
 function spExtras(e, ei){
-  let h = `<div class="amrap"><span>Juster vekt etter dagsform</span>
-    <button class="step" data-a="w:${ei}:-1" aria-label="2,5 kg lettere">−</button>
-    <button class="step" data-a="w:${ei}:1" aria-label="2,5 kg tyngre">+</button></div>`;
+  let h = `<div class="amrap adj-w"><span>Vekt i dag</span>
+    <button class="step wide" data-a="w:${ei}:-1" aria-label="2,5 kg lettere">− 2,5 kg</button>
+    <button class="step wide" data-a="w:${ei}:1" aria-label="2,5 kg tyngre">+ 2,5 kg</button></div>`;
   const all = e.sets.every(x => x.d != null);
   if (e.part === 'extra' && all) {
     h += `<div class="rpe"><span>RPE for ${liftName(e.lift).toLowerCase()} (${e.rpeLbl || 'mål 6–7,5'})</span><div class="seg num">${
@@ -4533,6 +4603,14 @@ function userDate(up, a){
   return nextTrain(up, Math.max(day0(Date.now()), a.wkFrom || 0));
 }
 // Tyngste vekt du brukte sist i løftet, fra loggen
+function lastDone(L){
+  for (const h of S.history) {
+    if (h.skipped || !h.ex) continue;
+    const e = h.ex.find(x => x.lift === L && !x.rm && x.sets.some(y => y.d > 0));
+    if (e) return {e, date: h.date};
+  }
+  return null;
+}
 function lastW(L){
   for (const h of S.history) {
     if (h.skipped || !h.ex) continue;
@@ -4731,18 +4809,6 @@ function vProgEdit(){
     <header class="head"><h1>${P.id ? 'Endre program' : 'Lag eget program'}</h1></header>
     <div class="box"><label for="peName" class="lbl">Navn</label>
       <input id="peName" class="txt" type="text" maxlength="40" data-pe="name" value="${esc(d.name)}" placeholder="For eksempel Overkropp og bein" autocomplete="off"></div>
-    <h2 class="sec">Når trener du?</h2>
-    <div class="box"><div class="seg" role="group" aria-label="Når trener du?">
-        <button data-a="pe:mode:rot" aria-pressed="${!wk}">Økter i rotasjon</button><button data-a="pe:mode:week" aria-pressed="${wk}">Faste ukedager</button></div>
-      ${wk ? `<p class="small muted">Velg økt for hver dag. Dagene uten økt er hviledager. Tar du en økt på en annen dag, er neste økt den som kommer etter i uka.</p>
-        <div class="pe-wd">${WD.map((n, i) => `<div class="field"><label for="pewd-${i}">${n}</label>
-          <select id="pewd-${i}" data-pewd="${i}"><option value=""${d.sched.wd[i] == null ? ' selected' : ''}>Hviledag</option>${names.map((nm, j) =>
-            `<option value="${j}"${d.sched.wd[i] === j ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select></div>`).join('')}</div>`
-      : `<p class="small muted">Du tar øktene etter tur når det passer deg: ${esc(names.join(', '))}, og så den første igjen.</p>
-        <div class="pe-f"><span>Økter per uke</span>${step('pe:per', d.sched.per, 'Økter per uke')}</div>
-        <p class="small muted">Brukes til uke-nummeret i planen.</p>`}</div>
-    <div class="box"><label class="chk"><input type="checkbox" data-pedl="1"${d.deload ? ' checked' : ''}> Lett uke hver 4. uke</label>
-      <p class="small muted">Halvparten av settene og 10 % lettere vekt. Vektene står den uka, og etterpå fortsetter du der du var. Øvelser med Bølge har sin egen lette uke i samme uke.</p></div>
     <h2 class="sec">Øktene</h2>
     ${d.days.map((day, di) => `<section class="box pe-day">
       <div class="pe-dh"><label class="sr-only" for="peDay-${di}">Navn på økt ${di + 1}</label>
@@ -4757,9 +4823,20 @@ function vProgEdit(){
         : `<button class="btn ghost sm" data-a="pe:addopen:${di}">+ Legg til øvelse</button>`}
     </section>`).join('')}
     ${d.days.length < 7 ? '<button class="btn ghost" data-a="pe:dayadd">+ Legg til økt</button>' : ''}
-    ${P.err ? `<p class="ferr pe-err" role="alert">${esc(P.err)}</p>` : ''}
-    <button class="btn" data-a="pe:save">${P.id ? 'Lagre endringene' : 'Lagre programmet'}</button>
-    ${P.id && S.active && S.active.programId === P.id ? '<p class="muted small">Programmet er aktivt. Endringene gjelder fra neste økt du ikke har begynt på. Vektene følger øvelsene, så du mister ikke det du har bygd opp.</p>' : ''}`;
+    <h2 class="sec">Når trener du?</h2>
+    <div class="box"><div class="seg" role="group" aria-label="Når trener du?">
+        <button data-a="pe:mode:rot" aria-pressed="${!wk}">Økter i rotasjon</button><button data-a="pe:mode:week" aria-pressed="${wk}">Faste ukedager</button></div>
+      ${wk ? `<p class="small muted">Velg økt for hver dag. Dagene uten økt er hviledager. Tar du en økt på en annen dag, er neste økt den som kommer etter i uka.</p>
+        <div class="pe-wd">${WD.map((n, i) => `<div class="field"><label for="pewd-${i}">${n}</label>
+          <select id="pewd-${i}" data-pewd="${i}"><option value=""${d.sched.wd[i] == null ? ' selected' : ''}>Hviledag</option>${names.map((nm, j) =>
+            `<option value="${j}"${d.sched.wd[i] === j ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select></div>`).join('')}</div>`
+      : `<p class="small muted">Du tar øktene etter tur når det passer deg: ${esc(names.join(', '))}, og så den første igjen.</p>
+        <div class="pe-f"><span>Økter per uke</span>${step('pe:per', d.sched.per, 'Økter per uke')}</div>
+        <p class="small muted">Brukes til uke-nummeret i planen.</p>`}</div>
+    <div class="box"><label class="chk"><input type="checkbox" data-pedl="1"${d.deload ? ' checked' : ''}> Lett uke hver 4. uke</label>
+      <p class="small muted">Halvparten av settene og 10 % lettere vekt. Vektene står den uka, og etterpå fortsetter du der du var. Øvelser med Bølge har sin egen lette uke i samme uke.</p></div>
+    ${P.id && S.active && S.active.programId === P.id ? '<p class="muted small">Programmet er aktivt. Endringene gjelder fra neste økt du ikke har begynt på. Vektene følger øvelsene, så du mister ikke det du har bygd opp.</p>' : ''}
+    <div class="dock" id="dock">${P.err ? `<p class="ferr pe-err" role="alert">${esc(P.err)}</p>` : ''}<div class="dock-act"><button class="btn" data-a="pe:save">${P.id ? 'Lagre endringene' : 'Lagre programmet'}</button></div></div>`;
 }
 function peAct(r){
   const P = ui.pe, cmd = r[0]; if (!P && !['new', 'edit', 'copy'].includes(cmd)) return;
@@ -5148,7 +5225,7 @@ function vSummary(p, s, over){
       ${per ? `<div class="sum-bar" role="img" aria-label="${wk.length} av ${per} økter denne uka">${Array.from({length: Math.max(per, wk.length)}, (_, i) => `<i class="${i < wk.length ? 'on' : ''}"></i>`).join('')}</div>` : ''}</section>`;
   if (!over && s) h += `<section class="box nextup"><span class="lbl">Neste økt</span><b>${esc(s.day)}</b>
       <span class="small muted">${s.ex.slice(0, 3).map(e => { const t = Math.max(...e.sets.map(x => x.w)); return liftName(e.lift) + (t > 0 ? ' ' + fmt(t) + ' kg' : ''); }).join(' · ')}</span></section>`;
-  return h + (over ? '' : `<button class="btn" data-a="dismiss">Klar for neste økt</button>`);
+  return h + (over ? '' : `<div class="dock" id="dock"><div class="dock-act"><button class="btn" data-a="dismiss">Klar for neste økt</button></div></div>`);
 }
 
 /* ---------- Ta en annen økt i dag ----------
@@ -6320,6 +6397,13 @@ function peteDone(pick){
   return {name: ss.name, kind: ss.kind, mach: pick.mach, split: sec || null, bike: ss.bike, pos: ss.pos, est: sec && ss.kind !== 'steady' ? sec - ss.off : null};
 }
 
+// Kondisjon i en styrkeøkt er valgfritt. Forslaget står som én rad til du åpner det, så styrken ikke drukner.
+function condBox(s){
+  if (s.pete || ui.condOpen === s.started) return peteBox('session', s.pete);
+  const m = S.settings.pete.mach, st = pbState(m), ss = st.idx >= 72 ? null : pbSession(pbCorePos(st.idx), m);
+  return `<div class="plist"><button data-a="condopen" aria-expanded="false"><span><b>${ss ? esc(ss.name) + ' · ' + PETE_MACH[m].toLowerCase() : 'Pete Plan'}</b><small>Pete Plan${ss ? ' · uke ' + (ss.w + 1) + ' av 24' : ' · 24 uker fullført'}. Trykk for å se og velge</small></span>${chev}</button></div>`;
+}
+
 /* ---------- Visninger ---------- */
 function vFree(){
   return `<button class="link" data-a="freecancel">‹ Tilbake</button>
@@ -6333,7 +6417,7 @@ function vFree(){
       ${switchRow('freemc', 'Logg som metcon', ui.freeMc !== false)}
       ${ui.freeMc !== false || ui.freeWod || ui.freePete ? mcFields('free', ui.freeMcData) : ''}
     </div>
-    <button class="btn" data-a="freesave">Lagre fri økt</button>`;
+    <div class="dock" id="dock"><div class="dock-act"><button class="btn" data-a="freesave">Lagre fri økt</button></div></div>`;
 }
 
 /* ---------- Supersett, trisett og kjempesett ----------
@@ -6427,6 +6511,11 @@ function restAfterSet(s, ei){
   }
   restAfter(e.rest);
 }
+// Øvelsen venter på et svar (RPE eller kvalitet) etter at settene er gjort. Svaret styrer vektene videre.
+const exAsks = e => { const all = e.sets.every(x => x.d != null);
+  return !!((e.sp && all && ((e.part === 'extra' && e.rpe == null) || ((e.part === 'top' || e.part === 'back' || e.ask) && (e.slot === 'clean' ? e.q == null : e.rpe == null))))
+    || (e.rpAsk && all && e.q == null)); };
+function answered(ei){ const c = todayCurrent(S.draft); if (c > -1 && c !== ei) followExercise(c); }
 function rememberSet(ei){
   const s = S.draft;
   return {draft:s, session:s.started, ei, before:clone(s.ex[ei]), rest:ui.rest ? clone(ui.rest) : null};
@@ -6439,7 +6528,7 @@ function followExercise(ei){
   const target = $(ei < 0 ? '#today-after' : '#exercise-' + ei);
   if (!target) return;
   target.scrollIntoView({block:'start', behavior:'instant'});
-  const focus = target.querySelector('.today-log') || target.querySelector('h2') || target;
+  const focus = (ei > -1 && $('#dock .today-log')) || target.querySelector('h2') || target;
   if (!focus.hasAttribute('tabindex') && focus.tagName !== 'BUTTON') focus.tabIndex = -1;
   focus.focus({preventScroll:true});
 }
@@ -6448,7 +6537,9 @@ function registeredSet(before, previous, message){
   const next = todayCurrent(S.draft);
   if (next !== previous && ui.exOpen) delete ui.exOpen[S.draft.started + '-' + previous];
   save(); trainTick(); render(); wake();
-  if (next !== previous) followExercise(next);
+  const pe = S.draft.ex[previous], ask = next !== previous && pe && exAsks(pe) && $('#exercise-' + previous);
+  if (ask) ask.scrollIntoView({block:'end', behavior:'instant'});
+  else if (next !== previous) followExercise(next);
   say(message + (next !== previous ? next < 0 ? '. Alle arbeidssett er registrert.' : '. Neste: ' + liftName(S.draft.ex[next].lift) : '') + '. Angre siste registrering er tilgjengelig.');
 }
 function undoSet(){
@@ -6746,14 +6837,11 @@ function vTodayLeave(p, s, g, tot, anyTouched){
 function vTodayStartAfter(p, s){
   const af = ui.after && ui.after.k === s.started ? ui.after : (ui.after = {k:s.started});
   const has = afterHas(s), show = k => af[k] != null ? af[k] : has[k];
-  let h = `<section class="start-planner"><div class="box start-plan-intro"><span class="lbl">Kondisjon / metcon</span>
-    <p class="small muted">Legg til eller velg det du vil gjøre etter styrken. Valget blir med når du starter økta.</p>`;
+  let h = `<section class="start-planner"><header class="after-head"><h2>Etter styrken</h2><p class="small muted">Valgfritt. Det du velger, blir med når du starter økta.</p></header>`;
   const add = [];
   if ((peteOn() || s.pete) && !show('cond')) add.push(['cond','Kondisjon']);
   if (!show('mc')) add.push(['mc','Metcon']);
-  if (add.length) h += `<div class="after-add">${add.map(([k,n]) => `<button class="tog" data-a="after:${k}">+ ${n}</button>`).join('')}</div>`;
-  h += `</div>`;
-  if (show('cond')) h += `<div class="after-top"><h3>Kondisjon</h3><button class="link" data-a="after:cond">Fjern</button></div>${peteBox('session', s.pete)}`;
+  if (show('cond')) h += `<div class="after-top"><h3>Kondisjon</h3><button class="link" data-a="after:cond">Fjern</button></div>${condBox(s)}`;
   if (show('mc')) {
     h += `<div class="after-top"><h3>Metcon</h3><button class="link" data-a="after:mc">Fjern</button></div>${vMetconBudget(p, s)}`;
     if (s.mcPlan) h += `<section class="box"><span class="lbl">Planen for metconen</span><p class="small" style="white-space:pre-line;margin:0">${esc(s.mcPlan)}</p></section>`;
@@ -6763,15 +6851,15 @@ function vTodayStartAfter(p, s){
       h += `<section class="box">${switchRow('metcon', 'Logg en metcon jeg tok', s.metcon)}${s.metcon ? mcFields('session', s.mc) : ''}</section>`;
     }
   }
+  if (add.length) h += `<div class="after-add"><span class="small muted">Legg til</span>${add.map(([k,n]) => `<button class="tog" data-a="after:${k}">+ ${n}</button>`).join('')}</div>`;
   return h + `</section>`;
 }
 function vTodayStart(p, s, g, tot, info){
   const top = e => Math.max(...e.sets.map(x => x.w));
   const [e0, ...rest] = s.ex;
   let h = `<header class="head"><p class="eyebrow">${p.name} · ${s.sub}</p>
-      <div class="h-row"><h1>${s.day}</h1>${topBtns()}</div>${info}</header>${vTodayBefore(p, s)}
-      ${g?'':'<p class="small muted start-hint">Planlegg økta før du starter. «Endre øvelse» lar deg bytte bare i dag eller i resten av programmet.</p>'}`;
-  const start = '<button class="btn" data-a="startday">Start økt</button>';
+      <div class="h-row"><h1>${s.day}</h1>${topBtns()}</div>${info}</header>${vTodayBefore(p, s)}`;
+  const start = '<div class="dock" id="dock"><div class="dock-act"><button class="btn today-log" data-a="startday">Start økt</button></div></div>';
   if (e0) {
     const w = top(e0), last = w > 0 ? lastW(e0.lift) : null, d = last == null ? null : Math.round((w - last) * 100) / 100;
     const why = d == null ? '' : d > 0 ? fmt(d) + ' kg opp siden sist' : d < 0 ? fmt(-d) + ' kg ned siden sist' : 'Samme vekt som sist';
@@ -6780,9 +6868,8 @@ function vTodayStart(p, s, g, tot, info){
       <p class="small muted">${setsLine(e0)}</p>
       ${w > 0 ? `<div class="kg start-kg">${fmt(w)}<small>kg</small></div>` : ''}
       ${w > 0 && LIFTS[e0.lift].bar ? `<div class="platesrow">${plateHTML(w)}</div>` : ''}
-      ${why ? `<p class="start-why">${why}</p>` : ''}
-      ${start}</section>`;
-  } else h += start;
+      ${why ? `<p class="start-why">${why}</p>` : ''}</section>`;
+  }
   if (rest.length) h += `<section class="box start-list"><span class="lbl">Resten av økta</span>
       ${rest.map((e, i) => `<div class="start-row"><div><b>${liftTitle(e.lift)}</b><span>${setsLine(e)}</span></div>${g ? '' : `<button class="link start-edit" data-a="exmenu:${s.started}-${i+1}" aria-haspopup="dialog" aria-controls="exerciseSheet">Endre øvelse</button>`}</div>`).join('')}</section>`;
   if (!g) h += ui.exAdd && ui.exAdd.k === s.started ? exAddBox(s) : '<button class="btn ghost sm today-add" data-a="exadd">+ Legg til øvelse</button>';
@@ -6793,7 +6880,7 @@ function vTodayStart(p, s, g, tot, info){
   if (after.length) h += `<section class="box start-list"><span class="lbl">Planlagt etter styrken</span>
       ${after.map(n => `<div class="start-row"><div><b>${n}</b></div></div>`).join('')}</section>`;
   h += vTodayStartAfter(p, s);
-  return h + vTodayLeave(p, s, g, tot, false) + '</section>';
+  return h + vTodayLeave(p, s, g, tot, false) + '</section>' + start;
 }
 /* ---------- Kort start ----------
    Uten aktivt program: fire spørsmål (mål, erfaring, dager i uka, stang), så foreslår appen ett program med en setning om hvorfor.
@@ -6831,19 +6918,18 @@ function ksPick(goal, exp, days){
 function vKortStart(){
   const k = ui.ks = ui.ks || {step: 1}, opt = (a, n, d) => `<button data-a="${a}"><span><b>${n}</b>${d ? `<small>${d}</small>` : ''}</span>${chev}</button>`;
   const head = (n, q) => `<p class="eyebrow">Kort start · ${n} av 4</p><h1 tabindex="-1">${q}</h1>`;
-  const back = `<button class="link" data-a="ks:back">‹ Tilbake</button>`;
   if (k.step === 1) return `${head(1, 'Hva vil du mest?')}
       <p class="muted">Svar på fire spørsmål, så foreslår appen et program. Du kan bytte når du vil.</p>
       <div class="plist">${KS_GOALS.map(([v, n, d]) => opt('ks:goal:' + v, n, d)).join('')}</div>`;
-  if (k.step === 2) return `${back}${head(2, 'Hvor lenge har du trent styrke?')}
+  if (k.step === 2) return `${head(2, 'Hvor lenge har du trent styrke?')}
       <div class="plist">${KS_EXP.map(([v, n, d]) => opt('ks:exp:' + v, n, d)).join('')}</div>`;
-  if (k.step === 3) return `${back}${head(3, 'Hvor mange dager i uka kan du trene?')}
+  if (k.step === 3) return `${head(3, 'Hvor mange dager i uka kan du trene?')}
       <div class="plist">${KS_DAYS.map(([v, n]) => opt('ks:days:' + v, n)).join('')}</div>`;
-  if (k.step === 4) return `${back}${head(4, 'Hvilken stang bruker du?')}
+  if (k.step === 4) return `${head(4, 'Hvilken stang bruker du?')}
       <div class="plist">${opt('ks:bar:20', '20 kg', 'Vanlig olympisk stang')}${opt('ks:bar:15', '15 kg', 'Kortere og lettere stang')}</div>
       <p class="muted small">Skivene og oppvarmingen regnes ut fra stanga. Du kan endre det under Innstillinger.</p>`;
   const o = ksPick(k.goal, k.exp, k.days), p = prog(o.id), alts = o.alts.map(prog).filter(Boolean);
-  return `${back}<p class="eyebrow">Kort start · forslag</p><h1 tabindex="-1">${p.name}</h1>
+  return `<p class="eyebrow">Kort start · forslag</p><h1 tabindex="-1">${p.name}</h1>
       <section class="box"><p>${o.why}</p>
         <div class="meta"><span class="pill">${p.level}</span><span class="pill">${p.perWeek} økter/uke</span></div>
         ${o.note ? `<p class="small muted">${o.note}</p>` : ''}
@@ -6868,7 +6954,7 @@ function vToday(){
   if (ui.free) return vFree();
   const g = S.draft && S.draft.guest;   // samme økt som en venn, se guestSess
   if (!S.active && !g) return `
-    <div class="h-row h-end">${topBtns()}</div>${guestToday()}${wodInToday()}
+    <div class="h-row ${ui.ks && ui.ks.step > 1 ? 'h-mid' : 'h-end'}">${ui.ks && ui.ks.step > 1 ? '<button class="link" data-a="ks:back">‹ Tilbake</button>' : ''}${topBtns()}</div>${guestToday()}${wodInToday()}
     <div class="empty">
       ${ui.ks && ui.ks.step > 1 ? '' : '<div class="bar" aria-hidden="true"></div>'}
       ${vKortStart()}
@@ -6903,12 +6989,12 @@ function vToday(){
       <button class="btn" data-a="go:library">Velg neste program</button>`;
   }
   const anyTouched = s.ex.some(e => e.sets.some(x => x.d != null));
+  let dock = '';
   const allDone = e => e.sets.every(x => x.d != null);
   const touched = e => e.sets.some(x => x.d != null) || !!(e.wuDone && e.wuDone.length);
   // Strength & Power spør om RPE eller kvalitet når settene er gjort. Kortet holdes åpent til det er svart,
   // men neste øvelse blir den du holder på med, så pauseklokka står i den med en gang alle settene er krysset av.
-  const asks = e => (e.sp && allDone(e) && ((e.part === 'extra' && e.rpe == null) || ((e.part === 'top' || e.part === 'back' || e.ask) && (e.slot === 'clean' ? e.q == null : e.rpe == null))))
-    || (e.rpAsk && allDone(e) && e.q == null);   // RP: vurderingen styrer settene neste uke
+  const asks = exAsks;
   // Cube EMOM (s.rr): løftene tas runde for runde, så neste løft er det med færrest loggede sett
   const cur = todayCurrent(s);
   const setsLeft = s.ex.reduce((n, e) => n + e.sets.filter(x => x.d == null).length, 0);
@@ -6924,7 +7010,7 @@ function vToday(){
   h += `<header class="head">
       <p class="eyebrow">${p.name} · ${s.sub}</p>
       <div class="h-row"><h1>${s.day}</h1>${topBtns()}</div>
-      <div class="today-progress"><span>Tid <b id="todayElapsed" data-t0="${s.go || s.started}">${mmss((Date.now() - (s.go || s.started)) / 1000)}</b></span></div>
+      <div class="today-progress"><span>Tid <b id="todayElapsed" data-t0="${s.go || s.started}">${mmss((Date.now() - (s.go || s.started)) / 1000)}</b></span><span>${cur < 0 ? 'Alle sett er gjort' : s.ex.length > 1 ? 'Øvelse ' + (cur + 1) + ' av ' + s.ex.length + ' · ' + setsLeft + ' sett igjen' : setsLeft + ' sett igjen'}</span></div>
       <div class="prog" aria-label="${cur < 0 ? 'Alle øvelser er gjort' : 'Øvelse ' + (cur+1) + ' av ' + s.ex.length}">${s.ex.map(e => {
         const d = e.sets.filter(x => x.d != null).length;
         return `<i class="${d === e.sets.length ? 'full' : ''}"><b style="width:${Math.round(d / e.sets.length * 100)}%"></b></i>`; }).join('')}</div>
@@ -6966,21 +7052,22 @@ function vToday(){
     const menuOpen = ui.exMenu === k;
     const plates = LIFTS[e.lift].bar ? `<div class="platesrow ${now ? 'platebox' : ''}">${plateHTML(bigW, now)}</div>` : '';
     const canNext = now && (warm || nextSi > -1);
-    const head = now ? `<p class="today-stage">${warm ? 'Oppvarming · ' + (wuNext + 1) + ' av ' + wu.length : nx ? 'Arbeidssett · ' + (nextSi + 1) + ' av ' + e.sets.length : 'Alle sett er gjort'}</p>
-      <div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small></div>${plates}`
+    const ld = now && !/Sist:/.test(e.hint || '') ? lastDone(e.lift) : null;
+    const head = now ? `<p class="today-stage">${warm ? 'Oppvarming ' + (wuNext + 1) + ' av ' + wu.length : nx ? 'Sett ' + (nextSi + 1) + ' av ' + e.sets.length : 'Alle sett er gjort'}</p>
+      <div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small>${canNext ? `<span class="today-x" aria-hidden="true">×</span><b class="today-xr" aria-label="${bigR} reps">${bigR}</b>` : ''}</div>${plates}${ld ? `<p class="today-last"><span>Sist</span> ${setsLine(ld.e, true)}</p>` : ''}`
       : `<div class="kg">${fmt(bigW)}<small>kg</small></div>${plates}`;
     // Målet står som tekst bare når det ikke er tallet i feltet: AMRAP, RP, komplekser og når du har endret repsene
     const goal = !canNext || warm ? '' : nx.sub === 'drop' ? 'Dropp: rett ned til ' + fmt(nx.w) + ' kg, så mange du klarer.' : nx.sub === 'myo' ? 'Minisett: ' + nx.t + ' reps, så 20 sekunder pause.'
       : e.st === 'myo' && !e.sets[0].d ? 'Aktiveringssett: ' + nx.t + ' reps, nær failure.' : nx.am ? 'Så mange du klarer, minst ' + nx.t + '.' : e.rpFree ? (e.rir != null ? 'Til ' + e.rir + ' i reserve.' : '')
       : nx.c ? 'Mål ' + nx.c + ' reps.' : bigR !== nx.t ? 'Målet er ' + nx.t + ' reps.' : '';
-    const log = canNext ? `<div class="today-reps"><span class="today-reps-lbl" id="repsL-${ei}">Reps</span>${warm ? `<b class="today-reps-n">${bigR}</b>`
-      : `<div class="today-step" role="group" aria-labelledby="repsL-${ei}"><button class="step" data-a="rpp:${ei}:-1" aria-label="Én rep færre" ${bigR > 0 ? '' : 'disabled'}>−</button><b class="today-reps-n" aria-live="polite">${bigR}</b><button class="step" data-a="rpp:${ei}:1" aria-label="Én rep mer">+</button></div>`}</div>
-      <p class="today-goal">${goal}</p>
-      <button class="btn today-log" data-a="next:${ei}" aria-label="Registrer ${bigR} reps på ${fmt(bigW)} kg${warm ? ', oppvarming' : ''}">${warm ? 'Registrer oppvarming' : 'Registrer ' + bigR + (bigR === 1 ? ' rep' : ' reps')}</button>` : '';
-    const idle = warm ? 'Klar for oppvarming' : nx ? 'Klar for sett ' + (nextSi + 1) : '—';
+    const log = goal ? `<p class="today-goal">${goal}</p>` : '';
+    // Dokken: pauseklokka og «Registrer» står fast nederst i tommelsonen, på samme sted gjennom hele økta
+    if (now) dock = `<div class="dock" id="dock">
+      <section class="today-pause" id="todayRestControls" aria-label="Pause" data-idle="${warm ? 'Klar for oppvarming' : nx ? 'Klar for sett ' + (nextSi + 1) : '—'}"><div class="today-rest-face"><span id="todayRestLabel">Pause</span><b id="todayRestTime" role="timer">—</b></div><button class="dock-btn" data-a="restadd:-30" id="todayRestSub" aria-label="30 sekunder kortere pause">−30</button><button class="dock-btn" data-a="restadd:30" id="todayRestAdd" disabled aria-label="30 sekunder lengre pause">+30</button><button class="dock-btn" data-a="skip" id="todayRestSkip" disabled aria-label="Avslutt pause">Avslutt</button><span class="today-rest-rule" aria-hidden="true"><i></i></span></section>
+      ${canNext ? `<div class="dock-act">${warm ? '' : `<button class="step" data-a="rpp:${ei}:-1" aria-label="Én rep færre" ${bigR > 0 ? '' : 'disabled'}>−</button>`}<button class="btn today-log" data-a="next:${ei}" aria-label="Registrer ${bigR} reps på ${fmt(bigW)} kg${warm ? ', oppvarming' : ''}"><span>${warm ? 'Registrer oppvarming' : 'Registrer ' + bigR + (bigR === 1 ? ' rep' : ' reps')}</span><small>${esc(liftName(e.lift))} · ${fmt(bigW)} kg${warm ? ' × ' + bigR : ''}</small></button>${warm ? '' : `<button class="step" data-a="rpp:${ei}:1" aria-label="Én rep mer">+</button>`}</div>` : ''}
+    </div>`;
     h += `<section class="ex today-ex ${now ? 'now' : ''}" id="exercise-${ei}">
-      ${now ? `<section class="today-pause" id="todayRestControls" aria-label="Pause" data-idle="${idle}"><div class="today-rest-face"><span id="todayRestLabel">Pause</span><b id="todayRestTime" role="timer">—</b></div><button class="link" data-a="restadd:30" id="todayRestAdd" disabled aria-label="30 sekunder lengre pause">+30 s</button><button class="link" data-a="skip" id="todayRestSkip" disabled>Avslutt pause</button><span class="today-rest-rule" aria-hidden="true"><i></i></span></section>` : ''}
-      <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${grpLabel(s, e) ? `<span class="tag grp">${grpLabel(s, e)}</span>` : ''}${e.tag ? `<span class="tag">${e.tag}</span>` : ''}${e.st && e.st !== 'normal' && ST[e.st] ? `<span class="tag">${ST[e.st].n}</span>` : ''}<p class="small muted">${setsLine(e)}</p>${e.tempo ? `<p class="small muted ex-tempo">Tempo: ${esc(e.tempo)}</p>` : ''}</div>${now ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset" ${canUndoSet() ? '' : 'disabled'}>Angre</button></div>` : ''}</div>
+      <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${grpLabel(s, e) ? `<span class="tag grp">${grpLabel(s, e)}</span>` : ''}${e.tag ? `<span class="tag">${e.tag}</span>` : ''}${e.st && e.st !== 'normal' && ST[e.st] ? `<span class="tag">${ST[e.st].n}</span>` : ''}${now ? '' : `<p class="small muted">${setsLine(e)}</p>`}${e.tempo ? `<p class="small muted ex-tempo">Tempo: ${esc(e.tempo)}</p>` : ''}</div>${now && canUndoSet() ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset">Angre</button></div>` : ''}</div>
       <div class="today-main">${head}${log}</div>
       ${wu.length ? `<div class="today-warmup" role="group" aria-label="Oppvarming"><p class="today-grp-lbl" aria-hidden="true">Oppvarming</p><div class="chip-grp wu-grp">${vWarmup(e, ei, wu, wuNext, warm)}</div></div>` : ''}
       <div class="chips" role="group" aria-label="Arbeidssett">${wu.length ? '<p class="today-grp-lbl" aria-hidden="true">Arbeidssett</p>' : ''}<div class="chip-grp" style="--sets-per-row:${Math.min(5, e.sets.length)}">${e.sets.map((x,si) => {
@@ -7000,9 +7087,9 @@ function vToday(){
       ${canNext && S.history.filter(x => !x.free && !x.skipped).length < 3 ? '<p class="chip-hint">Trykk på et ferdig sett for å rette det.</p>' : ''}
       ${e.sp ? spExtras(e, ei) : ''}
       ${e.rpAsk && allDone(e) ? rpRate(e, ei) : ''}
-      ${e.adj ? `<div class="amrap"><span>Juster vekt etter dagsform</span>
-        <button class="step" data-a="w:${ei}:-1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Lettere manual' : '2,5 kg lettere'}">−</button>
-        <button class="step" data-a="w:${ei}:1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Tyngre manual' : '2,5 kg tyngre'}">+</button></div>` : ''}</div>` : ''}
+      ${e.adj ? `<div class="amrap adj-w"><span>Vekt i dag</span>
+        <button class="step wide" data-a="w:${ei}:-1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Lettere manual' : '2,5 kg lettere'}">${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Lettere' : '− 2,5 kg'}</button>
+        <button class="step wide" data-a="w:${ei}:1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Tyngre manual' : '2,5 kg tyngre'}">${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Tyngre' : '+ 2,5 kg'}</button></div>` : ''}</div>` : ''}
       <div class="today-tools">${vidOf(e.lift) ? `<button class="link" data-a="video:${e.lift}" aria-haspopup="dialog" aria-label="Video av ${esc(liftName(e.lift).toLowerCase())}">Video</button>` : ''}<button class="link today-menu" data-a="exmenu:${k}" aria-expanded="${!!menuOpen}" aria-haspopup="dialog" aria-controls="exerciseSheet" aria-label="Endre øvelse: ${esc(liftName(e.lift))}">Endre øvelse ${chev}</button></div>
     </section>`;
   });
@@ -7029,7 +7116,7 @@ function vToday(){
   const show = k => af[k] != null ? af[k] : has[k];   // et trykk overstyrer
   const parts = [peteOn() || s.pete ? ['cond', 'Kondisjon'] : null, ['mc', 'Metcon'], ['note', 'Notat']].filter(Boolean);
   const top = (k, n) => `<div class="after-top"><h3>${n}</h3><button class="link" data-a="after:${k}" aria-label="${k === 'note' ? 'Skjul notatet' : 'Fjern ' + n.toLowerCase() + ' fra økta'}">${k === 'note' ? 'Skjul' : 'Fjern'}</button></div>`;
-  if (show('cond')) h += top('cond', 'Kondisjon') + peteBox('session', s.pete);
+  if (show('cond')) h += top('cond', 'Kondisjon') + condBox(s);
   if (show('mc')) {
     h += top('mc', 'Metcon') + vMetconBudget(p, s);
     // Hybrid Hypertrophy: rammen fra planen står over metconen du velger
@@ -7060,10 +7147,11 @@ function vToday(){
     h += `<section class="box skipbox" aria-live="polite"><p><b>Fullføre med ${setsLeft} sett som ikke er logget?</b></p>
       <p class="small">Ikke logget: ${esc(listNo(missing))}. ${esc(why)}</p>
       <div class="row"><button class="btn sm" data-a="finish">Fullfør likevel</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`;
-  } else h += `<button class="btn${setsLeft ? ' ghost' : ''}" data-a="${setsLeft ? 'confirm:finish' : 'finish'}" ${anyTouched || s.cond ? '' : 'disabled'}>Fullfør økt</button>`;
+  } else if (setsLeft) { if (anyTouched || s.cond) h += `<button class="btn ghost" data-a="confirm:finish">Avslutt økta tidlig</button>`; }
+  else dock = `<div class="dock" id="dock"><div class="dock-act"><button class="btn today-log" data-a="finish" ${anyTouched || s.cond ? '' : 'disabled'}>Fullfør økt</button></div></div>`;
   h += vTodayLeave(p, s, g, tot, anyTouched);
   ui.fresh = null;   // blekket tegnes bare én gang, på settet du nettopp førte inn
-  return h + '</section>';
+  return h + '</section>' + dock;
 }
 
 // Lett uke: vis tallene appen har, og la utøveren velge
@@ -7250,7 +7338,7 @@ function vStart(p){
       <div class="field"><label for="orm-${l}">${liftName(l)}</label>
         <span class="inp"><input id="orm-${l}" data-orm="${l}" type="text" inputmode="decimal" placeholder="–" value="${known(l)}">kg</span></div>`).join('')}</div>`;
   // Feltene appen bruker: startvekter, eller 1RM i prosentprogrammene. De står alltid åpent og kan endres.
-  h += `<h2 class="sec">${p.orm ? 'Første økt blir' : mode === 'set' ? 'Anslått 1RM' : 'Din 1RM (tyngste løft på én rep)'}</h2>
+  h += `<h2 class="sec">${p.orm ? 'Startvekter' : mode === 'set' ? 'Anslått 1RM' : 'Din 1RM (tyngste løft på én rep)'}</h2>
     <div class="box" style="gap:0">${Object.keys(p.inputs).map((k, i) => {
       const [l] = k.split('.');
       const v = !p.orm ? (mode === 'orm' ? known(k) : '')
@@ -7277,19 +7365,18 @@ function vDetail(p){
     <header class="head"><p class="eyebrow">${p.origin}</p><h1>${p.name}</h1>
       <div class="meta" style="margin-top:8px"><span class="pill">${p.level}</span><span class="pill">${p.perWeek} økter/uke</span></div></header>
     <p>${p.summary}</p>
-    <div class="box"><h2 class="sec" style="margin:0">Slik øker vekten</h2><p class="small">${p.rule}</p></div>
+    <details class="about"><summary>Slik øker vekten</summary><div class="about-in"><p class="small">${p.rule}</p></div></details>
     ${p.prog === 'athx' ? axSetup(other, isActive) : `${p.prog === 'user' ? vUserStart(p) : p.prog === 'rp' ? vRpStart(p) : p.prog === 'bro' ? vBroStart() : p.prog === 'hh' ? vHhStart(p) : p.prog === 'hybrid' ? vHybridStart(p) : vStart(p)}${['mmc','emc','cir'].includes(p.prog) ? mmcSecInputs(p) : ''}
-    <p class="muted small">${p.prog === 'user' ? 'Forslaget er den tyngste vekta du brukte sist i øvelsen, ellers tom stang. Endre det som ikke stemmer.' : p.orm ? p.ormNote || 'Start lett. Teknikken skal sitte før vekten blir tung.' : p.prog === '531' ? 'Appen regner ut treningsmaks som 90 % av dette.' : p.prog === 'jugg' ? 'Appen regner ut arbeidsmaks som 90 % av dette.' : p.prog === 'sp12' ? 'Startvektene regnes ut fra dette. Etter hvert styrer RPE-en din vektene.' : p.prog === 'cube' ? 'Alle vekter regnes ut som prosent av dette.' : p.prog === 'burg' ? 'Alle vekter regnes ut som prosent av dette. Trekk og shrugs ligger over 100 %, det er meningen.' : p.prog === 'burghq' ? 'Prosentene regnes fra disse fire 1RM-ene. Andre øvelser starter på sist brukte vekt og kan justeres i økta.' : ['rp','bro','hh','hybrid'].includes(p.prog) ? '' :['mmc','emc','cir','cbe'].includes(p.prog) ? 'Treningsmaksen starter på 90 % av dette, og RPE-en din flytter den etter hver uke. Bruk dagsaktuelle maksløft.' : 'Start lett. Teknikken skal sitte før vekten blir tung.'}
-      ${slotsOf(p).length ? ' Vil du bytte et løft, gjør du det under Program → Oppsett når programmet er aktivt.' : ''}
-      ${other ? ' Dette erstatter '+other.name+'. Loggen din blir liggende.' : ''}${isActive ? ' Programmet er aktivt. Aktiverer du på nytt, starter det fra økt 1 med vektene over.' : ''}</p>`}
-    <button class="btn" data-a="activate:${p.id}">${isActive ? 'Start på nytt' : 'Aktiver program'}</button>
+    <p class="muted small">${p.prog === 'user' ? 'Forslaget er den tyngste vekta du brukte sist i øvelsen, ellers tom stang. Endre det som ikke stemmer.' : p.orm ? (startMode(p) !== 'bar' && p.ormNote) || 'Start lett. Teknikken skal sitte før vekten blir tung.' : p.prog === '531' ? 'Appen regner ut treningsmaks som 90 % av dette.' : p.prog === 'jugg' ? 'Appen regner ut arbeidsmaks som 90 % av dette.' : p.prog === 'sp12' ? 'Startvektene regnes ut fra dette. Etter hvert styrer RPE-en din vektene.' : p.prog === 'cube' ? 'Alle vekter regnes ut som prosent av dette.' : p.prog === 'burg' ? 'Alle vekter regnes ut som prosent av dette. Trekk og shrugs ligger over 100 %, det er meningen.' : p.prog === 'burghq' ? 'Prosentene regnes fra disse fire 1RM-ene. Andre øvelser starter på sist brukte vekt og kan justeres i økta.' : ['rp','bro','hh','hybrid'].includes(p.prog) ? '' :['mmc','emc','cir','cbe'].includes(p.prog) ? 'Treningsmaksen starter på 90 % av dette, og RPE-en din flytter den etter hver uke. Bruk dagsaktuelle maksløft.' : 'Start lett. Teknikken skal sitte før vekten blir tung.'}
+      ${slotsOf(p).length ? ' Vil du bytte et løft, gjør du det under Program → Oppsett når programmet er aktivt.' : ''}</p>`}
     <button class="btn ghost" data-a="planprev:${p.id}">Se hele planen</button>
     ${vUserActs(p)}
     <details class="about"><summary>Om programmet, forskningen og øktene</summary><div class="about-in">
       ${vProgramGuide(p)}
       <h2 class="sec">Øktene</h2>
       <div class="days">${p.days.map(d => `<div class="day"><h3>${d.name}</h3>${dayLines(p,d).join('')}</div>`).join('')}</div>
-    </div></details>`;
+    </div></details>
+    <div class="dock" id="dock">${other ? `<p class="dock-note">Erstatter ${esc(other.name)}. Loggen din blir liggende.</p>` : isActive ? '<p class="dock-note">Programmet er aktivt. Starter du på nytt, begynner det fra økt 1 med vektene over.</p>' : ''}<div class="dock-act"><button class="btn" data-a="activate:${p.id}">${isActive ? 'Start på nytt' : other ? 'Bytt til dette programmet' : 'Aktiver program'}</button></div></div>`;
 }
 
 function spark(vals){
@@ -7428,7 +7515,7 @@ function vLog(){
   if (ui.lift) return vLift(ui.lift);
   if (ui.logEdit) return vLogEdit();
   let h =`<header class="head h-row"><div><p class="eyebrow">Siste 4 uker</p><h1>Fremgang</h1></div><button class="quick" data-a="free">+ Fri økt</button></header>`;
-  if (!S.history.length) return h + `<p class="muted">Øktene du fullfører havner her, med vekt, reps og notater.</p>`;
+  if (!S.history.length) return h + `<p class="muted">Øktene du fullfører havner her, med vekt, reps og notater.</p><button class="btn ghost" data-a="tab:today">${S.active ? 'Gå til dagens økt' : 'Finn et program'}</button>`;
   if (ui.leNotes) h += `<section class="box"><span class="lbl">Programmet er regnet ut på nytt</span>
       ${ui.leNotes.length ? `<ul class="notes">${ui.leNotes.map(n => `<li><b>${n.name}</b><span class="${n.kind}">${n.text}</span></li>`).join('')}</ul>` : '<p class="small">Ingen endring i vektene.</p>'}
       <button class="btn ghost sm" data-a="lenotesx">OK</button></section>`;
@@ -7697,11 +7784,6 @@ const switchRow = (a, label, on) => `<button class="sw" role="switch" aria-check
 function vSettings(){
   return `<button class="link" data-a="back">‹ Tilbake</button>
     <header class="head"><h1>Innstillinger</h1></header>
-    <h2 class="sec">Utseende</h2>
-    <div class="box">
-      <div class="looks" role="group" aria-label="Tema">${LOOKS.map(([id, name, desc, sw]) =>
-        `<button class="look-opt" data-a="look:${id}" aria-pressed="${look() === id}"><span class="look-sw" aria-hidden="true">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${name}<small>${desc}</small></button>`).join('')}</div>
-    </div>
     <h2 class="sec">Pause mellom sett</h2>
     <div class="box">
       <div class="seg" role="group" aria-label="Lengde på pausene">${REST_SCALE.map(([f, l]) => `<button data-a="restscale:${f}" aria-pressed="${(S.settings.restScale || 1) === f}">${l}</button>`).join('')}</div>
@@ -7715,6 +7797,11 @@ function vSettings(){
         <button data-a="bar:20" aria-pressed="${BAR() === 20}">20 kg</button>
         <button data-a="bar:15" aria-pressed="${BAR() === 15}">15 kg</button></div>
       <p class="muted small">Brukes til skiver per side, oppvarmingen og laveste vekt på stangøvelser. Arbeidsvektene i programmet endres ikke.</p>
+    </div>
+    <h2 class="sec">Utseende</h2>
+    <div class="box">
+      <div class="looks" role="group" aria-label="Tema">${LOOKS.map(([id, name, desc, sw]) =>
+        `<button class="look-opt" data-a="look:${id}" aria-pressed="${look() === id}"><span class="look-sw" aria-hidden="true">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${name}<small>${desc}</small></button>`).join('')}</div>
     </div>
     ${vSxAccount()}
     <h2 class="sec">Kopi uten konto</h2>
@@ -10010,8 +10097,8 @@ document.addEventListener('click', ev => {
     case 'rpp': { const e = S.draft && S.draft.ex[+r[0]]; if (!e) break; const si = e.sets.findIndex(x => x.d == null); if (si < 0) break;
       e.pend = Math.max(0, Math.min(60, pendReps(e, si) + (+r[1]))); save(); render(); break; }
     case 'rpcal': { const e = S.draft && S.draft.ex[+r[0]]; if (!e) break; e.cal = r[1] || undefined; save(); render(); break; }
-    case 'rpe': S.draft.ex[+r[0]].rpe = +r[1]; save(); render(); break;
-    case 'q': S.draft.ex[+r[0]].q = r[1]; save(); render(); break;
+    case 'rpe': S.draft.ex[+r[0]].rpe = +r[1]; save(); render(); answered(+r[0]); break;
+    case 'q': S.draft.ex[+r[0]].q = r[1]; save(); render(); answered(+r[0]); break;
     case 'w': { const e = S.draft.ex[+r[0]], L = LIFTS[e.lift] || {}, min = L.bar ? BAR() : L.bw ? 0 : 2.5;
       // Manualer går til neste manual som finnes (1 kg opp til 12,5, så 2,5 kg)
       e.sets.forEach(x => { if (!(e.adj && x.d != null)) x.w = L.db ? dbStep(x.w, +r[1]) : Math.max(min, x.w + 2.5*(+r[1])); }); save(); render(); break; }
@@ -10056,6 +10143,7 @@ document.addEventListener('click', ev => {
     }
     case 'planclose': ui.plan = null; render(); toTop(); break;
     case 'metcon': S.draft.metcon = !S.draft.metcon; save(); render(); break;
+    case 'condopen': ui.condOpen = S.draft && S.draft.started; render(); break;
     case 'after': { const on = afterToggle(r[0]); render(); if (on && r[0] === 'note') $('#note').focus(); break; }
     case 'mct': mcOf(r[0]).type = r[1]; if (r[0] === 'session') save(); render(); break;
     case 'mcr': mcOf(r[0]).rpe = +r[1]; if (r[0] === 'session') save(); render(); break;

@@ -653,7 +653,6 @@ test('the overview with Start økt shows before the session is started, and logg
   assert.match(view,/data-a="startday"/);
   assert.match(view,/Resten av økta/);
   assert.match(view,new RegExp('data-a="exmenu:'+f.state('S.draft.started')+'-0"'));
-  assert.match(view,/Planlegg økta før du starter/);
   assert.match(view,/Endre øvelse/);
   assert.match(view,/data-a="exadd"/);
   assert.match(view,/data-a="after:mc">\+ Metcon/);
@@ -707,7 +706,9 @@ test('reps are set with − and + before logging, for every program, and the but
   const view=f.run('vToday()');
   assert.match(view,/>Registrer 3 reps</);
   assert.match(view,/Målet er 5 reps\./);
-  assert.ok(view.indexOf('id="todayRestControls"')<view.indexOf('aria-label="Arbeidssett"'),'pausen står over settene');
+  // Dokken nederst: pauseklokka står rett over «Registrer», og begge ligger etter settene
+  const dock=view.indexOf('class="dock"');
+  assert.ok(view.indexOf('aria-label="Arbeidssett"')<dock&&dock<view.indexOf('id="todayRestControls"')&&view.indexOf('id="todayRestControls"')<view.indexOf('>Registrer 3 reps<'),'pausen og knappen står i dokken');
   assert.match(view,/>Endre øvelse /);
   f.click('next:0');
   assert.equal(f.state('S.draft.ex[0].sets[0].d'),3);
