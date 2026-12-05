@@ -1296,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 142;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 143;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -7891,7 +7891,7 @@ function paint(html){
 }
 
 function render(){
-  applyLook();
+  applyLook(); sxSyncSoon();   // økta på timene dine følger med når du endrer den
   let h = ui.storageOK ? '' : `<div class="warn">Lagring er ikke tilgjengelig her. Endringer forsvinner når siden lukkes.</div>`;
   h += vSyncAsk();   // skybackup: skyen og telefonen er endret hver for seg, brukeren må velge
   if (ui.plan) { const v = vPlan(); if (ui.plan) { paint(h + v); return; } }
@@ -9224,24 +9224,63 @@ function rmOf(L){
 }
 // Økta du deler på timene dine: øvelser, reps og andel av 1RM. Vennene ser ikke vektene.
 // Den som kjører det samme, får vekter ut fra sine egne makser (se guestSess).
+// Metcon og kondisjon som er lagt til på økta, følger med som tekst: [{k, t, b}]. Notatet er bare ditt.
+const planExtras = x => myExtras(x).filter(m => m.k !== 'Notat').map(m => ({k: m.k, t: m.t, b: m.body || ''}));
+// Det samme fra en venn, vasket før appen bruker det
+const planX = P => P && Array.isArray(P.x) ? P.x.slice(0, 4).filter(e => e && typeof e.t === 'string' && e.t.trim()).map(e => ({
+  k: ['Kondisjon', 'Pete Plan', 'Metcon'].includes(e.k) ? e.k : 'Metcon', t: e.t.replace(/[«»\n]/g, '').trim().slice(0, 60), b: String(e.b || '').trim().slice(0, 1000)})) : [];
+// Som metcon i økta di. En metcon uten tekst («Metcon i dag») er det ikke noe å legge inn.
+function planWod(e){
+  const navn = e.k === 'Metcon' ? e.t : (e.k + ': ' + e.t).slice(0, 60), tekst = e.b || e.t;
+  const bw = (BANK || []).find(b => wodTitle(b) === e.t && b.x.trim() === tekst);
+  return {navn: bw ? e.t : navn, tekst, bank: bw || null};
+}
+const planHash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h).toString(36); };
+// Timer i dag du er med på med din egen økt: det eieren har lagt til, tilbys øverst på I dag (se wodInToday)
+function planIn(){
+  if (!auth || !SX.loaded) return [];
+  const me = uid(), now = Date.now(), out = [];
+  SX.sess.filter(x => x.owner !== me && !x.cancelled_at && x.plan && dayDiff(x.starts_at) === 0 && sxEnd(x) > now && !goesSame(x) &&
+    SX.part.some(q => q.session_id === x.id && q.user_id === me)).forEach(x => planX(x.plan).filter(e => e.b || e.k !== 'Metcon').forEach(e => {
+      const wod = planWod(e);
+      out.push({id: 't' + x.id + '_' + planHash(e.k + wod.tekst), user_id: x.owner, created_at: new Date().toISOString(), wod,
+        lbl: uname(x.owner) + ' har lagt til ' + (e.k === 'Metcon' ? 'en metcon' : e.k.toLowerCase()) + ' på timen ' + hm(x.starts_at)});
+    }));
+  return out;
+}
 function sharePlan(x){
   if (!x || !x.ex || !x.ex.length || x.guest) return null;
-  const p = S.active && prog(S.active.programId);
-  return {prog: p ? p.name : '', day: x.day, sub: x.sub || '', acc: x.acc || '', ex: x.ex.map(e => {
+  const p = S.active && prog(S.active.programId), extra = planExtras(x);
+  return Object.assign(extra.length ? {x: extra} : {}, {prog: p ? p.name : '', day: x.day, sub: x.sub || '', acc: x.acc || '', ex: x.ex.map(e => {
     const r = rmOf(e.lift) ? e.lift : e.slot && rmOf(e.slot) ? e.slot : null;
     return {l: e.lift, n: liftName(e.lift), b: LIFTS[e.lift] && LIFTS[e.lift].bar ? 1 : 0, tag: e.tag || '', rest: e.rest || 120, wu: e.wu || null, r,
       rir: e.rpFree ? e.rir : undefined,   // RP: reps er ikke et mål, sett tas til så mange i reserve
       s: e.sets.map(y => Object.assign({t: y.t, f: !y.w ? 0 : r ? Math.round(y.w / rmOf(r) * 1000) / 1000 : null}, y.am ? {am: 1} : {}, y.c ? {c: y.c} : {}))};
-  })};
+  })});
 }
 // Hold økta på timene dine oppdatert, så vennene ser den du faktisk skal kjøre. Går i bakgrunnen.
 // jsonb lagrer nøklene i en annen rekkefølge, så de sorteres før sammenligningen.
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x);
+let sxSyncT = null;
+function sxSyncSoon(){
+  if (!auth || !SX.loaded || !SX.me || sxSyncT) return;
+  const me = uid(), now = Date.now();
+  if (!SX.sess.some(s => s.owner === me && !s.cancelled_at && sxEnd(s) > now)) return;
+  sxSyncT = setTimeout(() => { sxSyncT = null; if (auth && SX.loaded && SX.me) sxSyncPlans(); }, 3000);
+}
 function sxSyncPlans(){
   const me = uid(), now = Date.now();
-  // Når timen har begynt, står økta vennene ser, så de fortsatt kan kjøre den samme
-  SX.sess.filter(s => s.owner === me && !s.cancelled_at && Date.parse(s.starts_at) > now).forEach(s => {
-    const plan = sharePlan(mySessFor(s));
+  // Når timen har begynt, står styrken vennene ser, så de fortsatt kan kjøre den samme.
+  // Metcon og kondisjon du legger til mens du trener, følger likevel med.
+  SX.sess.filter(s => s.owner === me && !s.cancelled_at && sxEnd(s) > now).forEach(s => {
+    let plan;
+    if (Date.parse(s.starts_at) > now) plan = sharePlan(mySessFor(s));
+    else {
+      const d = ownDraft();
+      if (!s.plan || !d || !d.go || sxOther(s)) return;
+      const extra = planExtras(d);
+      plan = Object.assign({}, s.plan); if (extra.length) plan.x = extra; else delete plan.x;
+    }
     if (canon(plan) === canon(s.plan || null)) return;
     s.plan = plan;
     db('sessions', 'id=eq.' + s.id, {method:'PATCH', body:{plan}}).catch(() => {});
@@ -9265,6 +9304,10 @@ function guestSess(s){
         sets: e.s.map(y => Object.assign({t: y.t, w: y.f == null ? bar : y.f ? Math.max(bar, r25(y.f * rm)) : 0, am: !!y.am, d: null}, y.c ? {c: y.c} : {}))};
     })};
   if (w) { x.wod = {id: w.i, navn: wodTitle(w), tekst: w.x, resultat: ''}; x.metcon = true; }
+  else {
+    const xs = planX(P).filter(e => e.b || e.k !== 'Metcon'), e = xs.find(y => y.k === 'Metcon') || xs[0];
+    if (e) { const pw = planWod(e); x.wod = {id: pw.bank ? pw.bank.i : 'time-' + s.id, navn: pw.navn, tekst: pw.tekst, resultat: ''}; x.metcon = true; }
+  }
   return x;
 }
 // Start samme økt som eieren. Har du begynt på din egen økt, venter den til etterpå.
@@ -9389,10 +9432,10 @@ const wodInDraft = w => { const d = S.draft && S.draft.wod; return !!(d && d.tek
 // Øverst på I dag: «@kari delte en metcon til dagens økt»
 function wodInToday(){
   if (!auth || !SX.loaded) return '';
-  const list = (SX.wodIn || []).filter(m => !wodSeen(m.id) && !wodInDraft(m.wod) && dayDiff(m.created_at) === 0).slice(0, 2);
-  return list.map(m => `<section class="box wodin"><span class="lbl">${esc(uname(m.user_id))} delte en metcon</span>
+  const list = planIn().concat(SX.wodIn || []).filter(m => !wodSeen(m.id) && !wodInDraft(m.wod) && dayDiff(m.created_at) === 0).slice(0, 2);
+  return list.map(m => `<section class="box wodin"><span class="lbl">${esc(m.lbl || uname(m.user_id) + ' delte en metcon')}</span>
       <p><b>${esc(m.wod.navn)}</b></p>
-      <details><summary>Vis metconen</summary><pre class="wodtxt">${esc(m.wod.tekst)}</pre></details>
+      <details><summary>Vis økta</summary><pre class="wodtxt">${esc(m.wod.tekst)}</pre></details>
       ${ui.confirm === 'wodget:' + m.id ? `<p class="small">Du har et resultat på «${esc(S.draft.wod.navn)}». Vil du bytte den ut?</p>
       <div class="row"><button class="btn sm" data-a="wodget:${m.id}:ja">Ja, bytt</button><button class="btn ghost sm" data-a="wodgetx">Nei</button></div>`
       : `<div class="row"><button class="btn sm" data-a="wodget:${m.id}">Legg inn i økta</button><button class="btn ghost sm" data-a="wodno:${m.id}">Ikke nå</button></div>`}
@@ -9421,7 +9464,7 @@ function wodTake(m, sure){
     wodMark(m.id); render(); toTop(); toast('«' + w.navn + '» er klar som fri økt');
   }
 }
-const wodMsgById = id => (SX.wodIn || []).concat(CH.msgs.map(x => Object.assign({}, x, {wod: wodMsgParse(x.body)}))).find(x => String(x.id) === String(id) && x.wod);
+const wodMsgById = id => planIn().concat(SX.wodIn || []).concat(CH.msgs.map(x => Object.assign({}, x, {wod: wodMsgParse(x.body)}))).find(x => String(x.id) === String(id) && x.wod);
 
 // Det som er lagt til på økta: kondisjonsdelen i ATHX, Pete Plan, metcon og notat
 function myExtras(x){
@@ -9506,7 +9549,8 @@ function ownerBox(s){
   return `<section class="box sx-mybox"><span class="lbl">${esc(uname(s.owner))} kjører</span>
     <p><b>${esc(P.day)}</b> <span class="muted small">${esc(P.prog)}${P.sub ? ' · ' + esc(P.sub) : ''}</span></p>
     ${P.ex.map(e => `<div class="ln"><span>${esc(liftName(e.l))}${e.tag ? ` <span class="muted">${esc(e.tag)}</span>` : ''}</span><span>${e.rir != null ? e.s.length + ' sett · ' + e.rir + ' i reserve' : setsTxt(e.s.length, new Set(e.s.map(y => y.c || y.t)))}${pct(e)}</span></div>`).join('')}
-    ${P.acc ? `<p class="small muted">${esc(P.acc)}</p>` : ''}</section>`;
+    ${P.acc ? `<p class="small muted">${esc(P.acc)}</p>` : ''}
+    ${planX(P).map(m => `<div class="sx-extra"><span class="lbl">${m.k}</span><p><b>${esc(m.t)}</b></p>${m.b ? `<pre class="wodtxt">${esc(m.b)}</pre>` : ''}</div>`).join('')}</section>`;
 }
 
 // Dagsoversikten teller unike, godkjente venner på dagens timer, ikke innlogginger.

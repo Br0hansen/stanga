@@ -86,3 +86,39 @@ test('the owner can invite a friend to a session, and the friend gets a card in 
   f.run(`SX.part=[{session_id:'s1abc',user_id:'a',plan:'own'}];`);
   assert.doesNotMatch(f.run(`vSxSess('s1abc',true)`), /sxinv:|sxask:/);
 });
+
+test('metcon and conditioning added to the session of the owner follow the time to those who are with', () => {
+  // Eieren: det som er lagt til på økta, er med i planen på timen. Notatet er ikke med.
+  const o = open(`S.active=newInstance(prog('sl5x5'));`);
+  const plan = o.run(`const x=buildSession(prog('sl5x5'),S.active);x.wod={navn:'Fran',tekst:'21-15-9\\nThrusters\\nPull-ups',resultat:''};x.metcon=true;x.note='Vondt kne';JSON.stringify(sharePlan(x))`);
+  assert.deepEqual(JSON.parse(plan).x, [{k:'Metcon', t:'Fran', b:'21-15-9\nThrusters\nPull-ups'}]);
+  assert.equal(o.run(`'x' in sharePlan(buildSession(prog('sl5x5'),S.active))`), false);   // uten tillegg er planen som før
+
+  // Gjesten med egen økt: et kort øverst på I dag, og ett trykk legger metconen inn
+  const g = open(`S.active=newInstance(prog('sl5x5'));SX.sess=[${sess('s1', 'a')}];SX.sess[0].plan=${plan};SX.part=[{session_id:'s1',user_id:'me',plan:'own'}];`);
+  assert.match(g.run(`ownerBox(SX.sess[0])`), /<span class="lbl">Metcon<\/span><p><b>Fran<\/b>/);
+  const card = g.run('wodInToday()');
+  assert.match(card, /@kari har lagt til en metcon på timen 23:00<\/span>\s*<p><b>Fran<\/b>/);
+  const id = /data-a="wodget:([^":]+)"/.exec(card)[1];
+  g.click('wodget:' + id);
+  assert.equal(g.state('S.draft.wod.navn'), 'Fran');
+  assert.equal(g.state('S.draft.wod.tekst'), '21-15-9\nThrusters\nPull-ups');
+  assert.equal(g.run('wodInToday()'), '');
+
+  // Gjesten med samme økt: metconen ligger i økta fra start, uten kort
+  g.run(`S.draft=null;S.wodSeen={};S.maxes={squat:100,bench:80,row:70};SX.part[0].plan='same';`);
+  assert.equal(g.run('wodInToday()'), '');
+  assert.equal(g.run('guestSess(SX.sess[0]).wod.navn'), 'Fran');
+
+  // Det som kommer fra andre, vaskes
+  assert.deepEqual(JSON.parse(g.run(`JSON.stringify(planX({x:[{k:'<b>',t:'A«»\\nB'+'x'.repeat(99),b:5},null,{t:''}]}))`)), [{k:'Metcon', t:('AB' + 'x'.repeat(99)).slice(0, 60), b:'5'}]);
+});
+
+test('extras added while the owner trains still reach the time, with the strength left as it was', () => {
+  const f = open(`S.active=newInstance(prog('sl5x5'));SX.sess=[${sess('s1', 'me')}];
+    SX.sess[0].starts_at=new Date(Date.now()-6e5).toISOString();SX.sess[0].plan={prog:'P',day:'Økt A',sub:'',acc:'',ex:[{l:'squat',s:[]}]};
+    S.draft=buildSession(prog('sl5x5'),S.active);S.draft.go=Date.now();S.draft.wod={navn:'Cindy',tekst:'AMRAP 20',resultat:''};S.draft.metcon=true;
+    sxSyncPlans();`);
+  assert.deepEqual(f.state('SX.sess[0].plan.x'), [{k:'Metcon', t:'Cindy', b:'AMRAP 20'}]);
+  assert.equal(f.state('SX.sess[0].plan.ex.length'), 1);
+});
