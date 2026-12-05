@@ -1296,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 141;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 142;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -9165,8 +9165,14 @@ function vSxSignup(){
       ${msg}
       <button class="btn" type="submit" data-a="${m === 'signup' ? 'sxsignup' : 'sxlogin'}" ${busy}>${m === 'signup' ? 'Lag konto' : 'Logg inn'}</button>
       ${m === 'login' ? '<button class="link" type="button" data-a="sxmode:forgot">Glemt passord?</button>' : ''}`;
-  return `<header class="head"><p class="eyebrow">Valgfritt</p><h1>Sammen</h1>
-      <p class="muted">Legg ut når du skal trene, og la vennene dine bli med. Det krever en konto. Resten av appen virker som før uten.</p></header>
+  // Kom du fra en invitasjonslenke, står det hvem som inviterte. På iPhone åpnes lenken i Safari, ikke i appen på Hjem-skjermen.
+  const inv = localStorage.getItem('stanga.invite');
+  return `<header class="head"><p class="eyebrow">${inv ? 'Invitasjon' : 'Valgfritt'}</p><h1>Sammen</h1>
+      ${inv ? '' : '<p class="muted">Legg ut når du skal trene, og la vennene dine bli med. Det krever en konto. Resten av appen virker som før uten.</p>'}</header>
+    ${inv ? `<section class="box"><h2>@${esc(inv)} vil trene med deg</h2>
+      <p class="small"><b>Har du Stanga på Hjem-skjermen?</b> Åpne den, gå til Sammen → Venner og søk på navnet.</p>
+      <button class="btn ghost" data-a="sxcopy:${esc(inv)}">Kopier «${esc(inv)}»</button>
+      <p class="small muted">Ellers logger du inn eller lager konto her, så er navnet ferdig søkt opp etterpå.</p></section>` : ''}
     <form class="box sx-form" novalidate>${box}</form>
     <p class="muted small">Bare brukernavn, venner og timer lagres, hos Supabase i EU. Treningsloggen din blir på telefonen, med mindre du slår på skybackup under <button class="link inl" data-a="go:settings">Innstillinger</button>. Der kan kontoen også slettes.</p>`;
 }
@@ -9341,6 +9347,28 @@ async function wodSend(ctx, key){
     if (key[0] === 'f') chatListRefresh();
   } catch(e) { toast(sxErr(e)); }
   finally { if (ui.wsh) ui.wsh.busy = false; render(); }
+}
+/* ---------- Inviter en venn til en time ----------
+   Som en delt metcon: en vanlig chatmelding til vennen, lesbar i pushvarselet. Appen kjenner den igjen på første linje,
+   og siste linje peker på timen, så vennen får et kort med «Se timen og bli med». Ingen endring i databasen. */
+const ASK_MSG = 'Blir du med og trener? ';
+const askBody = s => { const d = dayLabel(s.starts_at); return ASK_MSG + d[0].toUpperCase() + d.slice(1) + ' ' + sxTime(s) + (s.place ? ', ' + s.place : '') + '\n#' + String(s.id).slice(0, 8); };
+function askParse(body, from){
+  const m = /^Blir du med og trener\? ([^\n]{1,160})\n#([\w-]{2,40})$/.exec(String(body || ''));
+  return m ? {txt: m[1], s: SX.sess.find(x => x.owner === from && String(x.id).startsWith(m[2])) || null} : null;
+}
+async function sxAsk(sid, fid){
+  const s0 = SX.sess.find(x => x.id === sid), k = sid + ':' + fid;
+  ui.sxAsked = ui.sxAsked || {};
+  if (!s0 || ui.sxAsked[k] || ui.sxBusy) return;
+  ui.sxBusy = true;
+  try {
+    const dm = SX.chats.find(c => c.kind === 'dm' && chatOther(c) === fid);
+    const cid = dm ? dm.id : await rpc('chat_dm', {friend: fid});   // første melding til en venn: samtalen lages
+    await db('messages', '', {method:'POST', body:{conversation_id: cid, body: askBody(s0)}});
+    ui.sxAsked[k] = 1; toast(uname(fid) + ' er invitert'); chatListRefresh();
+  } catch(e) { toast(sxErr(e)); }
+  finally { ui.sxBusy = false; render(); }
 }
 // Delte metcons fra i dag, fra andre. Hentes sammen med Sammen, bare fra samtaler med meldinger i dag.
 async function wodInFetch(){
@@ -9740,6 +9768,11 @@ function vSxSess(id, sheet = false){
   }
   const pick = p => s.plan ? `<small class="muted">${p.plan === 'same' ? 'samme økt' : 'egen økt'}</small>` : '';
   h += `<h2 class="sec">Med på timen</h2><div class="sx-people"><span>${av(s.owner)}${own ? 'Deg' : uname(s.owner)}</span>${ps.map(p => `<span>${av(p.user_id)}<span>${p.user_id === me ? 'Deg' : uname(p.user_id)}${pick(p)}</span></span>`).join('')}</div>`;
+  const ask = own && !ended && !cancelled ? sxFriendIds().filter(f => !ps.some(p => p.user_id === f)) : [];
+  if (ask.length) h += ui.sxInv !== s.id ? `<button class="btn" data-a="sxinv:${s.id}">Inviter en venn</button>`
+    : `<section class="box"><span class="lbl">Hvem vil du invitere?</span><p class="small muted">Vennen får en melding i chatten, med knapp til timen.</p>
+      <div class="plist">${ask.map(f => { const sent = (ui.sxAsked || {})[s.id + ':' + f];
+        return `<button data-a="sxask:${s.id}:${f}"${sent ? ' aria-disabled="true"' : ''}><span><b>${uname(f)}</b><small>${sent ? 'Invitert' : esc(SX.ppl[f] && SX.ppl[f].display_name || 'Venn')}</small></span>${sent ? '<i class="ok-t wsh-ok" aria-hidden="true">✓</i>' : chev}</button>`; }).join('')}</div></section>`;
   const ch = SX.chats.find(c => c.session_id === s.id);   // bare eieren og de påmeldte er med i chatten
   if (ch) h += `<button class="btn ghost" data-a="chopen:${ch.id}">Chat for timen${ch.unread ? ' · ' + ch.unread + ' nye' : ''}</button>`;
   if (own && !ended) {
@@ -9869,8 +9902,10 @@ function chatMsgsHTML(){
     const me = m.user_id === uid();
     if (!prev || prev.user_id !== m.user_id || Date.parse(m.created_at) - Date.parse(prev.created_at) > 10 * 6e4)
       h += `<p class="ch-who${me ? ' me' : ''}">${me || dm ? '' : uname(m.user_id) + ' · '}${hm(m.created_at)}</p>`;
-    const wd = wodMsgParse(m.body);
-    h += wd ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du delte en metcon' : 'Metcon til dagens økt'}</span><b>${esc(wd.navn)}</b>
+    const wd = wodMsgParse(m.body), ak = wd ? null : askParse(m.body, m.user_id);
+    h += ak ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du inviterte' : 'Invitasjon til trening'}</span><b>${esc(ak.txt)}</b>
+        ${ak.s && !ak.s.cancelled_at && sxEnd(ak.s) > Date.now() ? `<button class="btn sm" data-a="sxgo:${ak.s.id}">${me ? 'Se timen' : 'Se timen og bli med'}</button>` : '<small>Timen er avlyst eller over</small>'}</div>`
+      : wd ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du delte en metcon' : 'Metcon til dagens økt'}</span><b>${esc(wd.navn)}</b>
         <pre class="wodtxt">${esc(wd.tekst)}</pre>${me ? '' : wodInDraft(wd) ? '<small>Er i dagens økt</small>' : `<button class="btn sm" data-a="wodget:${m.id}">Legg inn i dagens økt</button>`}</div>`
       : `<div class="ch-msg${me ? ' me' : ''}">${esc(m.body)}</div>`;
     prev = m;
@@ -10494,6 +10529,9 @@ document.addEventListener('click', ev => {
     case 'sxcancel': sxDo(() => db('sessions', 'id=eq.' + r[0], {method:'PATCH', body:{cancelled_at: new Date().toISOString()}}), 'Timen er avlyst'); break;
     case 'sxdel': ui.sxView = 'list'; sxDo(() => db('sessions', 'id=eq.' + r[0], {method:'DELETE'}), 'Timen er slettet'); break;
     case 'sxinvite': sxShareInvite(); break;
+    case 'sxinv': ui.sxInv = r[0]; render(); break;
+    case 'sxask': sxAsk(r[0], r[1]); break;
+    case 'sxcopy': navigator.clipboard.writeText(r.join(':')).then(() => toast('Navnet er kopiert'), () => toast('Klarte ikke å kopiere. Navnet er ' + r.join(':'))); break;
     case 'sxadd': sxDo(() => db('friendships', '', {method:'POST', body:{addressee: r[0]}}), 'Forespørselen er sendt').then(() => { const el = $('#sxRes'); if (el) el.innerHTML = sxResHTML(); }); break;
     case 'sxaccept': sxDo(() => db('friendships', 'requester=eq.' + r[0] + '&addressee=eq.' + uid(), {method:'PATCH', body:{status:'accepted', accepted_at: new Date().toISOString()}}), 'Dere er venner nå'); break;
     case 'sxdecline': { const me = uid();

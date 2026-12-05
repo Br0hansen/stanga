@@ -56,3 +56,33 @@ test('friends can be invited with a link, and the link opens the search with the
   f.run(`ui.sxQ='';ui.sxView='list';localStorage.setItem('stanga.invite','jonas');sxInvite();`);   // din egen lenke
   assert.equal(f.state('ui.sxView'), 'list');
 });
+
+test('an invitation opened without being logged in says who invited and offers to copy the name', () => {
+  const f = fixture();
+  f.run(`auth=null;localStorage.setItem('stanga.invite','kari.n');`);
+  const h = f.run('vSxSignup()');
+  assert.match(h, /<h2>@kari\.n vil trene med deg<\/h2>/);
+  assert.match(h, /data-a="sxcopy:kari\.n">Kopier «kari\.n»/);
+  assert.match(h, /data-a="sxlogin"/);
+  f.run(`localStorage.removeItem('stanga.invite');`);
+  assert.doesNotMatch(f.run('vSxSignup()'), /sxcopy|vil trene med deg/);
+});
+
+test('the owner can invite a friend to a session, and the friend gets a card in the chat', () => {
+  const f = open(`SX.sess=[${sess('s1abc', 'me')}];SX.sess[0].place='Sats';SX.part=[];SX.chats=[];`);
+  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxinv:s1abc">Inviter en venn/);
+  f.click('sxinv:s1abc');
+  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxask:s1abc:a"><span><b>@kari<\/b><small>Kari/);
+  // Meldingen er lesbar som den er, og peker på timen
+  const body = f.run('askBody(SX.sess[0])');
+  assert.match(body, /^Blir du med og trener\? I dag 23:00, Sats\n#s1abc$/);
+  assert.equal(f.run(`askParse(${JSON.stringify(body)},'me').s.id`), 's1abc');
+  assert.equal(f.run(`askParse(${JSON.stringify(body)},'a').s`), null);   // bare eierens egne timer
+  assert.equal(f.run(`askParse('Blir du med i kveld?','me')`), null);
+  // I chatten: et kort med knapp til timen
+  f.run(`CH.cid='c1';SX.chats=[{id:'c1',kind:'dm',members:['me','a']}];CH.msgs=[{id:1,user_id:'me',body:${JSON.stringify(body)},system:false,created_at:new Date().toISOString()}];`);
+  assert.match(f.run('chatMsgsHTML()'), /Du inviterte<\/span><b>I dag 23:00, Sats<\/b>\s*<button class="btn sm" data-a="sxgo:s1abc">Se timen/);
+  // En som allerede er med, kan ikke inviteres
+  f.run(`SX.part=[{session_id:'s1abc',user_id:'a',plan:'own'}];`);
+  assert.doesNotMatch(f.run(`vSxSess('s1abc',true)`), /sxinv:|sxask:/);
+});
