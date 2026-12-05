@@ -107,7 +107,8 @@ test('warmup logs separately, starts its own pause and can be undone',()=>{
 });
 test('correcting reps does not restart the timer, and correction can be undone',()=>{
   const f=fixture();f.warm();f.click('next:0');const rest=f.state('ui.rest');
-  f.click('set:0:0');assert.equal(f.state('S.draft.ex[0].sets[0].d'),4);
+  f.click('set:0:0');assert.equal(f.state('S.draft.ex[0].sets[0].d'),5);assert.match(f.run('vToday()'),/Rett sett 1/);
+  f.click('fixrep:0:0:-1');assert.equal(f.state('S.draft.ex[0].sets[0].d'),4);
   assert.deepEqual(f.state('ui.rest'),rest);
   f.click('undoset');assert.equal(f.state('S.draft.ex[0].sets[0].d'),5);
 });

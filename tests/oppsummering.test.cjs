@@ -31,7 +31,9 @@ test('Neste gang shows the planned weight and reps for every lift, and why', () 
   assert.equal(next[0].kind, 'up');
   assert.match(next[0].when, /^Økt B/);
   const h = f.run('vToday()');
-  assert.match(h, /Neste gang[\s\S]*Knebøy[\s\S]*Økt B[\s\S]*Opp[\s\S]*Hvorfor[\s\S]*Knebøy/);
+  assert.match(h, /Neste gang[\s\S]*Knebøy[\s\S]*Økt B[\s\S]*Opp/);
+  // Each lift is listed once: no separate list that repeats them
+  assert.equal(h.split('<b>Knebøy</b>').length - 1, 1);
 });
 
 test('Hybrid Hypertrophy: beating the plan shows the next session is not lighter', () => {
@@ -42,7 +44,7 @@ test('Hybrid Hypertrophy: beating the plan shows the next session is not lighter
   assert.equal(n.lift, 'inclinedb');
   assert.match(n.next, /25 kg/);
   assert.equal(n.kind, 'same');
-  assert.match(f.run('vToday()'), /Hvorfor[\s\S]*25 kg × 12 er mer enn planen/);
+  assert.match(f.run('vToday()'), /Neste gang[\s\S]*class="sum-why[^>]*>[^<]*25 kg × 12 er mer enn planen/);
 });
 
 test('records link to the lift page, and Tilbake returns to the summary', () => {

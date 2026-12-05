@@ -80,3 +80,34 @@ test('a card that asks for RPE keeps the screen until it is answered', () => {
   // Stays at the asking card rather than following to the next exercise
   assert.deepEqual(f.followed, ['#exercise-0']);
 });
+
+test('a logged set is selected by a tap and corrected with − and +, or marked as not done', () => {
+  const f = fixture();
+  f.warm(); f.click('next:0'); f.click('next:0');
+  f.click('set:0:0');
+  assert.equal(f.state('S.draft.ex[0].sets[0].d'), 5);   // the tap itself changes nothing
+  assert.match(f.run('vToday()'), /Rett sett 1[\s\S]*data-a="fixrep:0:0:-1"[\s\S]*data-a="fixrep:0:0:1"/);
+  f.click('fixrep:0:0:-1'); f.click('fixrep:0:0:-1'); f.click('fixrep:0:0:1');
+  assert.equal(f.state('S.draft.ex[0].sets[0].d'), 4);
+  f.click('setclear:0:0');
+  assert.equal(f.state('S.draft.ex[0].sets[0].d'), null);
+  assert.doesNotMatch(f.run('vToday()'), /Rett sett/);
+});
+
+test('StrongLifts: the weight can be changed in the session, and the next session counts from where you ended', () => {
+  const f = fixture();
+  f.run('S.active.lifts.squat.w=60;S.draft=buildSession(prog("sl5x5"),S.active);S.draft.go=Date.now();');
+  f.warm(); f.click('next:0');
+  assert.match(f.run('vToday()'), /Vekt i dag<small>Neste økt regnes herfra/);
+  f.click('w:0:-1');
+  // The set already done keeps its weight
+  assert.deepEqual(f.state('S.draft.ex[0].sets.map(x=>x.w)'), [60, 57.5, 57.5, 57.5, 57.5]);
+  f.run('S.draft.ex.forEach(e=>e.sets.forEach(x=>x.d=x.t));finish();');
+  assert.equal(f.state('S.active.lifts.squat.w'), 60);   // 57,5 + 2,5
+});
+
+test('StrongLifts: without a weight change the progression is as before', () => {
+  const f = fixture();
+  f.run('S.active.lifts.squat.w=60;S.draft=buildSession(prog("sl5x5"),S.active);S.draft.go=Date.now();S.draft.ex.forEach(e=>e.sets.forEach(x=>x.d=x.t));finish();');
+  assert.equal(f.state('S.active.lifts.squat.w'), 62.5);
+});
