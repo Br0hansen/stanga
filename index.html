@@ -1296,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 143;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 144;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5203,11 +5203,11 @@ function finish(){
   const undo = g ? undefined : undoPoint(!!s.pete);
   // Progresjonen ser originalen til en byttet øvelse som urørt, og ser ikke innbytteren eller øvelser lagt til i dag
   const all = exAll(s), pex = all.filter(e => !e.subOf && !e.added), sp = all === s.ex && pex.length === all.length ? s : Object.assign({}, s, {ex: pex});
-  const notes = g ? [{name:'Programmet ditt', text:'Står der det sto. Neste økt er den samme som før.', kind:'same'}] : progress(p, S.active, sp);
+  const notes = g ? (g.free && !S.active ? [] : [{name:'Programmet ditt', text:'Står der det sto. Neste økt er den samme som før.', kind:'same'}]) : progress(p, S.active, sp);
   if (!g) (s.rmEx || []).forEach(e => { const by = e.swapId && s.ex.find(x => x.subOf === e.swapId);
     notes.push({name: liftName(e.lift), text: by ? 'Byttet til ' + liftName(by.lift).toLowerCase() + ' i dag. Vekta står som den er.' : 'Fjernet i dag. Økta flytter ikke vekta.', kind:'same'}); });
   const vol = s.ex.reduce((sum,e) => sum + e.sets.reduce((v,x) => v + (x.d||0)*x.w, 0), 0);
-  S.history.unshift({date:Date.now(), programId: g ? undefined : p.id, guest: g ? {sid:g.sid, who:g.who} : undefined, day:s.day, sub:s.sub, note:(s.note||'').trim(), photos: s.photos && s.photos.length ? s.photos.slice() : undefined, metcon:!!(s.metcon || s.wod), mc: (s.metcon || s.wod) ? mcSaved(s.mc) : undefined,
+  S.history.unshift({date:Date.now(), programId: g ? undefined : p.id, guest: g ? (g.free ? {free:1} : {sid:g.sid, who:g.who}) : undefined, day:s.day, sub:s.sub, note:(s.note||'').trim(), photos: s.photos && s.photos.length ? s.photos.slice() : undefined, metcon:!!(s.metcon || s.wod), mc: (s.metcon || s.wod) ? mcSaved(s.mc) : undefined,
     wod: s.wod ? {id:s.wod.id, navn:s.wod.navn, tekst:s.wod.tekst, resultat:(s.wod.resultat||'').trim()} : undefined,
     pete: s.pete ? peteDone(s.pete) : undefined, idx: g ? undefined : S.active.idx,
     cond: s.cond ? {title:s.cond.title, lines:s.cond.lines, res:s.cond.res || {}} : undefined,
@@ -5471,7 +5471,7 @@ function exAddDef(T){
 function exAdd(T, n, r, W, gi = -1, st = 'normal'){
   const s = S.draft; if (!s || !LIFTS[T] || exUsed(s).has(T)) return;
   const o = Math.max(-1, ...s.ex.concat(s.rmEx || []).map((x, i) => x.o != null ? x.o : i)) + 1;
-  s.ex.push(Object.assign({key: 'add.' + T, lift: T, slot: T, added: true, tag: 'Lagt til i dag', rest: LIFTS[T].bar ? 120 : 90, adj: true, o,
+  s.ex.push(Object.assign({key: 'add.' + T, lift: T, slot: T, added: true, tag: s.guest && s.guest.free ? '' : 'Lagt til i dag', rest: LIFTS[T].bar ? 120 : 90, adj: true, o,
     wu: gi >= 0 ? null : 'short', sets: applySt(st, T, mk(n, r, Math.max(LIFTS[T].bar ? BAR() : 0, W)))}, st !== 'normal' ? {st} : {}));
   const partner = gi >= 0 && s.ex[gi] ? s.ex[gi] : null;
   if (partner) grpJoin(s, s.ex.length - 1, gi);
@@ -6453,10 +6453,27 @@ function condBox(s){
 }
 
 /* ---------- Visninger ---------- */
+/* Fri styrkeøkt: en engangsøkt uten program, som «samme økt som en venn» (s.guest), men tom til du legger til øvelser.
+   Den påvirker ikke programmet. Har du begynt på dagens økt, venter den til etterpå. I loggen står den som en vanlig styrkeøkt. */
+function freeStart(){
+  const d = S.draft;
+  if (d && d.guest) { ui.free = false; ui.tab = 'today'; render(); toTop(); if (!d.guest.free) toast('Fullfør eller avbryt økta du er i først'); return; }
+  S.parked = draftTouched() ? d : null;
+  const w = ui.freeWod, pp = ui.freePete, t = Date.now();
+  S.draft = Object.assign({guest: {free: 1, sid: null, who: ''}, day: 'Fri økt', sub: 'Uten program', acc: '', note: (ui.freeNote || '').trim(), started: t, go: t, ex: []},
+    w ? {wod: w, metcon: true} : {}, pp ? {pete: pp, metcon: true} : {}, (w || pp) && ui.freeMcData ? {mc: ui.freeMcData} : {});
+  Object.assign(ui, {free: false, freeNote: '', freeMc: true, freeWod: null, freePete: null, freeMcData: null, tab: 'today', summary: null, confirm: null, rest: null,
+    exAdd: {k: t, T: null}});
+  updateRest(); save(); render(); toTop();
+  if (S.parked) toast('Din egen økt venter til etterpå');
+}
 function vFree(){
   return `<button class="link" data-a="freecancel">‹ Tilbake</button>
     <header class="head"><p class="eyebrow">Uten program</p><h1>Fri økt</h1>
       <p class="muted small">Påvirker ikke programmet ditt. Lagres i loggen med dagens dato.</p></header>
+    <section class="box"><span class="lbl">Styrke</span>
+      <p class="small">Logg øvelser med sett, reps og vekt, med pauseklokke.${ui.freeWod || ui.freePete ? ' Det du har valgt under, blir med.' : ''}</p>
+      <button class="btn ghost" data-a="freelift">${S.draft && S.draft.guest && S.draft.guest.free ? 'Fortsett styrkeøkta' : '+ Legg til øvelse'}</button></section>
     ${ui.freePete ? peteBox('free', ui.freePete) : ui.freeWod ? wodBox(ui.freeWod, 'free') : (peteOn() ? peteBox('free') : '') + quickPick('free')}
     <div class="box notebox">
       <label for="freeNote" class="lbl">${ui.freeWod || ui.freePete ? 'Notat' : 'Hva gjorde du?'}</label>
@@ -6861,8 +6878,8 @@ function vTodayLeave(p, s, g, tot, anyTouched){
   }
   // Engangsøkta kan avbrytes. Da kommer din egen økt tilbake, med settene du hadde ført.
   if (g) h += ui.confirm === 'guestquit'
-    ? `<section class="box skipbox" aria-live="polite"><p><b>Avbryte økta med ${esc(g.who)}?</b></p>
-      <p class="small">${anyTouched ? 'Settene du har tatt, lagres ikke. ' : ''}${S.parked ? 'Din egen økt kommer tilbake slik du forlot den.' : 'Neste økt i programmet ditt står klar.'}</p>
+    ? `<section class="box skipbox" aria-live="polite"><p><b>${g.free ? 'Avbryte den frie økta?' : 'Avbryte økta med ' + esc(g.who) + '?'}</b></p>
+      <p class="small">${anyTouched ? 'Settene du har tatt, lagres ikke. ' : ''}${S.parked ? 'Din egen økt kommer tilbake slik du forlot den.' : S.active ? 'Neste økt i programmet ditt står klar.' : ''}</p>
       <div class="row"><button class="btn danger sm" data-a="guestquit">Ja, avbryt</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`
     : `<div class="links"><button class="link" data-a="confirm:guestquit">Avbryt økta</button></div>`;
   // Planen ligger under Program og fri økt under Fremgang, så her står bare det som gjelder dagens økt
@@ -7004,6 +7021,8 @@ function vToday(){
   if (ui.bank) return vBank();
   if (ui.free) return vFree();
   const g = S.draft && S.draft.guest;   // samme økt som en venn, se guestSess
+  // En engangsøkt uten program (fri styrkeøkt, eller samme økt som en venn) får også oppsummeringen
+  if (!S.active && !g && ui.summary) return vSummary({name: 'Uten program', prog: 'guest'}, null, false);
   if (!S.active && !g) return `
     <div class="h-row ${ui.ks && ui.ks.step > 1 ? 'h-mid' : 'h-end'}">${ui.ks && ui.ks.step > 1 ? '<button class="link" data-a="ks:back">‹ Tilbake</button>' : ''}${topBtns()}</div>${guestToday()}${wodInToday()}
     <div class="empty">
@@ -7053,6 +7072,7 @@ function vToday(){
   if (!g) h += guestToday();
   h += wodInToday();
   const info = p.prog === 'athx' ? axStatus(S.active, s)
+    : g && g.free ? `<p class="muted small">Påvirker ikke programmet ditt. Lagres i loggen når du fullfører.</p>`
     : g ? `<p class="muted small">Vektene er regnet ut fra dine makser. Programmet ditt står der det står.</p>`
     : ['mmc','emc','cir','cbe'].includes(p.prog) && s.ex[0] && S.active.e1rm[s.ex[0].lift] ? `<p class="muted small">Treningsmaks ${liftName(s.ex[0].lift).toLowerCase()}: ${fmt(Math.round((s.ex[0].cbeWk ? cbeTm(S.active, s.ex[0].lift, s.ex[0].cbeWk) : mmcTm(S.active, s.ex[0].lift)) * 2) / 2)} kg</p>`
     : S.active.e1rm && s.ex[0] && S.active.e1rm[s.ex[0].lift] ? `<p class="muted small">${p.prog === 'sp12' ? 'Estimert 1RM' : '1RM'} ${liftName(s.ex[0].lift).toLowerCase()}: ${fmt(Math.round(S.active.e1rm[s.ex[0].lift]*2)/2)} kg</p>` : '';
@@ -7061,7 +7081,7 @@ function vToday(){
   h += `<header class="head">
       <p class="eyebrow">${p.name} · ${s.sub}</p>
       <div class="h-row"><h1>${s.day}</h1>${topBtns()}</div>
-      <div class="today-progress"><span>Tid <b id="todayElapsed" data-t0="${s.go || s.started}">${mmss((Date.now() - (s.go || s.started)) / 1000)}</b></span><span>${cur < 0 ? 'Alle sett er gjort' : s.ex.length > 1 ? 'Øvelse ' + (cur + 1) + ' av ' + s.ex.length + ' · ' + setsLeft + ' sett igjen' : setsLeft + ' sett igjen'}</span></div>
+      <div class="today-progress"><span>Tid <b id="todayElapsed" data-t0="${s.go || s.started}">${mmss((Date.now() - (s.go || s.started)) / 1000)}</b></span><span>${!s.ex.length ? 'Legg til første øvelse' : cur < 0 ? 'Alle sett er gjort' : s.ex.length > 1 ? 'Øvelse ' + (cur + 1) + ' av ' + s.ex.length + ' · ' + setsLeft + ' sett igjen' : setsLeft + ' sett igjen'}</span></div>
       <div class="prog" aria-label="${cur < 0 ? 'Alle øvelser er gjort' : 'Øvelse ' + (cur+1) + ' av ' + s.ex.length}">${s.ex.map(e => {
         const d = e.sets.filter(x => x.d != null).length;
         return `<i class="${d === e.sets.length ? 'full' : ''}"><b style="width:${Math.round(d / e.sets.length * 100)}%"></b></i>`; }).join('')}</div>
@@ -7152,7 +7172,7 @@ function vToday(){
   });
   h += `<section class="today-tail" id="today-after" tabindex="-1">${cur < 0 && canUndoSet() ? '<button class="link" data-a="undoset">Angre siste registrering</button>' : ''}`;
   // Legg til en øvelse bare i dag. Ikke i en økt med en venn, der alle har samme økt.
-  if (!g) h += ui.exAdd && ui.exAdd.k === s.started ? exAddBox(s) : '<button class="btn ghost sm today-add" data-a="exadd">+ Legg til øvelse</button>';
+  if (!g || g.free) h += ui.exAdd && ui.exAdd.k === s.started ? exAddBox(s) : '<button class="btn ghost sm today-add" data-a="exadd">+ Legg til øvelse</button>';
   // Øvelser du har fjernet i dag, kan hentes tilbake slik de var
   // Originalen til en byttet øvelse står ikke her. Den hentes med «Tilbake til …» i kortet.
   if ((s.rmEx || []).some(e => !e.swapId)) h += `<section class="box rm-list"><span class="lbl">Fjernet fra dagens økt</span>
@@ -7205,7 +7225,7 @@ function vToday(){
       <p class="small">Ikke logget: ${esc(listNo(missing))}. ${esc(why)}</p>
       <div class="row"><button class="btn sm" data-a="finish">Fullfør likevel</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`;
   } else if (setsLeft) { if (anyTouched || s.cond) h += `<button class="btn ghost" data-a="confirm:finish">Avslutt økta tidlig</button>`; }
-  else dock = `<div class="dock" id="dock"><div class="dock-act"><button class="btn today-log" data-a="finish" ${anyTouched || s.cond ? '' : 'disabled'}>Fullfør økt</button></div></div>`;
+  else dock = `<div class="dock" id="dock"><div class="dock-act"><button class="btn today-log" data-a="finish" ${anyTouched || s.cond || (g && g.free && (s.wod || s.pete)) ? '' : 'disabled'}>Fullfør økt</button></div></div>`;
   h += vTodayLeave(p, s, g, tot, anyTouched);
   ui.fresh = null;   // blekket tegnes bare én gang, på settet du nettopp førte inn
   return h + '</section>' + dock;
@@ -10339,6 +10359,7 @@ document.addEventListener('click', ev => {
     case 'guide': (ui.stack = ui.stack || []).push(ui.detail); ui.detail = 'guide'; render(); toTop(); break;
     case 'free': ui.tab = 'today'; ui.free = true; ui.freeNote = ui.freeNote || ''; render(); toTop(); break;
     case 'freecancel': ui.free = false; render(); break;
+    case 'freelift': freeStart(); break;
     case 'freemc': ui.freeMc = ui.freeMc === false; render(); break;
     case 'freesave': {
       if (!pbValid(ui.freePete)) break;
