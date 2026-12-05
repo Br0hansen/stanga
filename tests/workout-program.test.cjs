@@ -460,7 +460,7 @@ test('a time in Sammen can run the next program session or something else',()=>{
   assert.deepEqual(f.state('myUpcoming()'),['A','B']);
   assert.match(f.run('myBox(SX.sess[0])'),/data-a="sxother:A:1"/);
   // Skjemaet for ny time har valget, og en time med noe annet åpnes med det valgt
-  f.run('sxFormInit()');
+  f.run(`sxFormInit();ui.sxForm.mineOpen='1'`);
   assert.match(f.run('vSxForm()'),/name="sxmine" data-sxf="mine" value="next" checked/);
   f.run(`S.sxOther={B:true};sxFormInit(SX.sess[1])`);
   assert.equal(f.state('ui.sxForm.mine'),'other');

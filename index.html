@@ -850,9 +850,10 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .sx-nav button{min-height:48px;padding:10px 4px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-bottom:2px solid transparent;background:none;color:var(--chalk-2);font:500 15px var(--face);cursor:pointer}
 .sx-nav button[aria-pressed="true"]{color:var(--chalk);border-bottom-color:var(--chalk);font-weight:600}
 .sx-nav .badge{min-width:18px;height:18px;font-size:11px}
-.sx-today{gap:12px}.sx-today-title{display:flex;gap:14px;align-items:center}
-.sx-today-title>b{font:800 65px/.9 var(--face);font-stretch:68%;letter-spacing:-.02em}
-.sx-today-title h2{font-size:23px;line-height:1.15;text-wrap:initial}
+.sx-today{gap:12px}.sx-today>h2{font-size:17px;line-height:1.2}
+.sx-save{position:sticky;bottom:0;z-index:2;display:grid;gap:8px;background:var(--iron);padding-top:10px;box-shadow:0 18px 0 var(--iron)}
+.sx-mine{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:0;background:none;border:0;color:var(--ink-2);font:400 14px var(--face);text-align:left;cursor:pointer}
+.sx-mine>b{color:var(--chalk);font-weight:600}
 .sx-today-people{display:flex;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--rule)}
 .sx-today-people>button{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px;padding:0;background:none;border:0;text-align:left;color:var(--ink);font-family:var(--face);cursor:pointer}
 .sx-today-people>button>span:not(.av){min-width:0;display:grid;gap:3px}
@@ -1295,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 140;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 141;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -8872,6 +8873,12 @@ const SX = {loaded:false, loading:null, at:0, me:null, fr:[], ppl:{}, sess:[], p
 const jwtBody = t => { try { const b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))); } catch(e) { return {}; } };
 (function sxFromLink(){
   const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('venn')) {   // invitasjon fra en venn: huskes til du er logget inn, se sxInvite
+    history.replaceState(null, '', location.pathname + location.search);
+    ui.tab = 'together';
+    if (/^[\w.-]{2,40}$/.test(h.get('venn'))) localStorage.setItem('stanga.invite', h.get('venn').toLowerCase());
+    return;
+  }
   if (h.has('sammen') || h.has('chat') || h.has('venner')) {   // åpnet fra et pushvarsel
     history.replaceState(null, '', location.pathname + location.search);
     ui.tab = 'together';
@@ -8955,7 +8962,22 @@ async function sxOpen(){
   await sxLoad();
   if (!SX.me || SX.err) return;
   SX.prev = SX.seenAt; sxSeen(); sxPing(true);
+  sxInvite();
   if (ui.tab === 'together' && !isTyping()) render();
+}
+// Kom du fra en invitasjonslenke, åpnes Venner med søket ferdig utfylt
+function sxInvite(){
+  const name = localStorage.getItem('stanga.invite');
+  if (!name) return;
+  localStorage.removeItem('stanga.invite');
+  if (name === SX.me.username) return;
+  ui.tab = 'together'; ui.sxTab = 'friends'; ui.sxView = 'friends'; ui.sxQ = name; sxSearch(name);
+}
+const sxInviteUrl = () => location.origin + location.pathname + '#venn=' + encodeURIComponent(SX.me.username);
+async function sxShareInvite(){
+  const url = sxInviteUrl(), text = 'Legg meg til i Stanga, så ser vi når vi trener. Jeg heter @' + SX.me.username + ' der.';
+  if (navigator.share) { try { await navigator.share({text, url}); } catch(e) {} return; }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('Lenken er kopiert'); } catch(e) { toast('Klarte ikke å kopiere. Lenken er ' + url); }
 }
 // Merk alt fram til nå som sett, både her og på kontoen, så tallet i fanen nullstilles
 function sxSeen(){
@@ -9507,11 +9529,8 @@ function vSxToday(){
   const friends = sxTodayFriends(), n = friends.length;
   if (!sxFriendIds().length) return `<section class="box sx-today"><span class="lbl">Trening med venner</span><h2>Finn treningsvennene dine</h2>
     <p class="muted small">Legg til noen du kjenner, så ser dere hverandres timer her.</p><button class="btn ghost sm" data-a="sxtab:friends">Finn venner</button></section>`;
-  const date = new Date().toLocaleDateString('nb-NO', {weekday:'long', day:'numeric', month:'long'});
   return `<section class="box sx-today" aria-label="${n} ${n === 1 ? 'venn trener' : 'venner trener'} i dag">
-    <p class="eyebrow">I dag · ${esc(date)}</p><div class="sx-today-title"><b aria-hidden="true">${n}</b>
-      <h2>${n === 1 ? 'venn trener' : 'venner trener'}<br>i dag.</h2></div>
-    ${n ? `<div class="sx-today-people">${friends.slice(0, 3).map(({id, session}) => {
+    ${n ? `<h2>${n} ${n === 1 ? 'venn trener' : 'venner trener'} i dag</h2><div class="sx-today-people">${friends.slice(0, 3).map(({id, session}) => {
       const p = SX.ppl[id] || {}, name = p.display_name || p.username || 'En venn', training = SX.live.get(id) === 'train';
       return `<button data-a="sxopen:${session.id}" aria-label="Se dagens time med ${esc(name)}, ${training ? 'trener nå' : sxTime(session)}">${av(id, 1)}<span><b>${esc(name)}</b><small${training ? ' class="sx-training"' : ''}>${training ? 'Trener nå' : sxPreviewTime(session)}</small></span></button>`;
     }).join('')}<button class="sx-today-all" data-a="sxfilter:today:show" aria-label="Se alle dagens timer">${n > 3 ? '+' + (n - 3) : '→'}</button></div>`
@@ -9554,15 +9573,19 @@ function vSxList(){
   const others = list.filter(s => !mine.includes(s));
   h += vSxToday();
   if (news.length) h += `<button class="sx-news-summary" data-a="sxnews"><i aria-hidden="true"></i><span><b>${news.length} nye</b> siden sist</span><span>Se nytt ›</span></button>`;
-  if (ui.push === 'off' && !S.settings.pushNo) h += `<div class="box"><p class="small"><b>Vil du få varsel</b> når noen blir med på timene dine?</p>
-    <div class="row"><button class="btn sm" data-a="pushon">Slå på varsler</button><button class="btn ghost sm" data-a="pushno">Ikke nå</button></div></div>`;
+  if (!sxFriendIds().length && !SX.sess.length) return h;   // ingenting å filtrere før du har en venn
   h += `<div class="filt" role="group" aria-label="Vis timer">${[['today','I dag'],['upcoming','Kommende'],['mine','Mine']].map(([k, t]) => `<button data-a="sxfilter:${k}" aria-pressed="${filter === k}">${t}</button>`).join('')}</div><section class="sx-sessions" id="sxSessions" tabindex="-1" aria-label="Timer">`;
   if (mine.length) h += `<h2 class="sec">${mine.length === 1 && filter === 'today' ? 'Din neste time' : 'Dine timer'}</h2>${mine.map(sxCard).join('')}`;
   if (others.length) h += `<h2 class="sec">${filter === 'today' ? 'Bli med en venn' : 'Vennenes kommende timer'}</h2>${others.map(sxCard).join('')}`;
   if (!list.length && sxFriendIds().length) h += `<div class="empty sx-empty"><h2>${filter === 'today' ? 'Ingen flere timer i dag' : filter === 'mine' ? 'Du har ingen kommende timer' : 'Ingen kommende timer'}</h2>
     <p class="muted">${sxFriendIds().length ? 'Legg ut når du vil trene, så kan vennene dine bli med.' : 'Legg til vennene dine på brukernavn for å se hverandres timer.'}</p>
     <button class="btn" data-a="${sxFriendIds().length ? 'sxnew' : 'sxtab:friends'}">${sxFriendIds().length ? 'Legg ut en time' : 'Finn venner'}</button></div>`;
-  return h + '</section><p class="small muted">Bare venner ser timene dine.</p>';
+  h += '</section>';
+  // Varsler gir først mening når du har en time noen kan bli med på
+  if (ui.push === 'off' && !S.settings.pushNo && SX.sess.some(s => !s.cancelled_at && (s.owner === me || SX.part.some(p => p.session_id === s.id && p.user_id === me))))
+    h += `<div class="box"><p class="small"><b>Vil du få varsel</b> når noen blir med på timene dine?</p>
+    <div class="row"><button class="btn sm" data-a="pushon">Slå på varsler</button><button class="btn ghost sm" data-a="pushno">Ikke nå</button></div></div>`;
+  return h + '<p class="small muted">Bare venner ser timene dine.</p>';
 }
 // Timedetaljer og skjema bruker eksisterende handlinger og data, i et eget ark.
 function sxSheetOpen(view, trigger){
@@ -9651,13 +9674,13 @@ function vSxForm(sheet = false){
         <button class="btn ghost sm" data-a="sxbank">${w ? 'Velg en annen' : 'Velg fra øktbanken'}</button></div>` : ''}
       ${f.wk === 'text' ? `<label class="lbl">Økta<textarea class="txt" data-sxf="text" maxlength="300" placeholder="Hva skal dere kjøre?">${esc(f.text)}</textarea></label>` : ''}
       <p class="muted small">Synlig for vennene dine.</p>
-      ${S.active && prog(S.active.programId) ? `<fieldset class="sx-fs"><legend class="lbl">Din økt · bare du ser dette</legend><div class="sx-list">
+      ${!(S.active && prog(S.active.programId)) ? '' : f.mine !== 'other' && !f.mineOpen ? `<button class="sx-mine" data-a="sxf:mineOpen:1"><span><b>Din økt:</b> neste økt i programmet</span><span>Endre ›</span></button>` : `<fieldset class="sx-fs"><legend class="lbl">Din økt · bare du ser dette</legend><div class="sx-list">
         ${[['next','Neste økt i programmet','Appen setter av neste økt til timen'],['other','Noe annet','Metcon, fri trening eller noe helt annet. Programmet venter til neste gang.']].map(([k, t, d]) =>
           `<label class="sx-radio"><input type="radio" name="sxmine" data-sxf="mine" value="${k}" ${(f.mine || 'next') === k ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
       </div></fieldset>
-      ${f.mine === 'other' ? `<label class="lbl">Hva skal du trene?<textarea class="txt" data-sxf="mineTxt" maxlength="300" placeholder="For eksempel metcon med Ola, eller lett jogg og mobilitet">${esc(f.mineTxt || '')}</textarea></label>` : ''}` : ''}
-      ${ui.sxMsg ? `<p class="small warn-t" role="alert">${esc(ui.sxMsg)}</p>` : ''}
-      <button class="btn" data-a="sxsave" ${ui.sxBusy ? 'disabled' : ''}>${f.id ? 'Lagre endringer' : 'Legg ut time'}</button>
+      ${f.mine === 'other' ? `<label class="lbl">Hva skal du trene?<textarea class="txt" data-sxf="mineTxt" maxlength="300" placeholder="For eksempel metcon med Ola, eller lett jogg og mobilitet">${esc(f.mineTxt || '')}</textarea></label>` : ''}`}
+      <div class="sx-save">${ui.sxMsg ? `<p class="small warn-t" role="alert">${esc(ui.sxMsg)}</p>` : ''}
+        <button class="btn" data-a="sxsave" ${ui.sxBusy ? 'disabled' : ''}>${f.id ? 'Lagre endringer' : 'Legg ut time'}</button></div>
     </div>`;
 }
 async function sxSave(){
@@ -9762,7 +9785,8 @@ function vSxFriends(embedded = false){
   const nextOf = id => { const s = SX.sess.find(x => x.owner === id && !x.cancelled_at && sxEnd(x) > Date.now()); return s ? 'Trener ' + dayLabel(s.starts_at).toLowerCase() + ' ' + sxTime(s) : ''; };
   return `${embedded ? '<h2 class="sx-section-title">Vennene dine</h2>' : '<button class="link" data-a="sxview:list">‹ Sammen</button><header class="head"><h1>Venner</h1></header>'}
     <p class="muted small">Du er <b>@${esc(SX.me.username)}</b></p>
-    <label class="lbl" for="sxQ">Legg til med brukernavn</label>
+    <button class="btn ghost" data-a="sxinvite">Inviter med lenke</button>
+    <label class="lbl" for="sxQ">Eller legg til med brukernavn</label>
     <div class="sx-search"><span class="muted">@</span><input id="sxQ" type="search" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="brukernavn" value="${esc(ui.sxQ || '')}"></div>
     <div id="sxRes">${sxResHTML()}</div>
     ${inc.length ? `<h2 class="sec sx-h">Forespørsler <span class="badge">${inc.length}</span></h2><div class="sx-list">${inc.map(f => `<div class="sx-row">${av(f.requester)}<span><b>${uname(f.requester)}</b><small>Vil legge deg til</small></span>
@@ -10469,6 +10493,7 @@ document.addEventListener('click', ev => {
     case 'sxpick': sxDo(() => rpc('pick_proposal', {pid: r[0]}), 'Tidspunktet er valgt'); break;
     case 'sxcancel': sxDo(() => db('sessions', 'id=eq.' + r[0], {method:'PATCH', body:{cancelled_at: new Date().toISOString()}}), 'Timen er avlyst'); break;
     case 'sxdel': ui.sxView = 'list'; sxDo(() => db('sessions', 'id=eq.' + r[0], {method:'DELETE'}), 'Timen er slettet'); break;
+    case 'sxinvite': sxShareInvite(); break;
     case 'sxadd': sxDo(() => db('friendships', '', {method:'POST', body:{addressee: r[0]}}), 'Forespørselen er sendt').then(() => { const el = $('#sxRes'); if (el) el.innerHTML = sxResHTML(); }); break;
     case 'sxaccept': sxDo(() => db('friendships', 'requester=eq.' + r[0] + '&addressee=eq.' + uid(), {method:'PATCH', body:{status:'accepted', accepted_at: new Date().toISOString()}}), 'Dere er venner nå'); break;
     case 'sxdecline': { const me = uid();
