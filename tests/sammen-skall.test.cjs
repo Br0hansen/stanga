@@ -70,9 +70,9 @@ test('an invitation opened without being logged in says who invited and offers t
 
 test('the owner can invite a friend to a session, and the friend gets a card in the chat', () => {
   const f = open(`SX.sess=[${sess('s1abc', 'me')}];SX.sess[0].place='Sats';SX.part=[];SX.chats=[];`);
-  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxinv:s1abc">Inviter en venn/);
+  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxinv:s1abc">Inviter venner/);
   f.click('sxinv:s1abc');
-  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxask:s1abc:a"><span><b>@kari<\/b><small>Kari/);
+  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxask:s1abc:f:a"><span><b>@kari<\/b><small>Kari/);
   // Meldingen er lesbar som den er, og peker på timen
   const body = f.run('askBody(SX.sess[0])');
   assert.match(body, /^Blir du med og trener\? I dag 23:00, Sats\n#s1abc$/);
@@ -121,4 +121,24 @@ test('extras added while the owner trains still reach the time, with the strengt
     sxSyncPlans();`);
   assert.deepEqual(f.state('SX.sess[0].plan.x'), [{k:'Metcon', t:'Cindy', b:'AMRAP 20'}]);
   assert.equal(f.state('SX.sess[0].plan.ex.length'), 1);
+});
+
+test('one list shows everything that is coming, day by day, without filters', () => {
+  const tomorrow = new Date(Date.now() + 864e5).toISOString();
+  const f = open(`SX.sess=[${sess('s1', 'me')},${sess('s2', 'a')},${sess('s3', 'a')}];SX.sess[2].starts_at='${tomorrow}';`);
+  const h = f.run('vSxList()');
+  assert.doesNotMatch(h, /sxfilter:(today|upcoming|mine)"/);
+  assert.match(h, /<h2 class="sec">I dag<\/h2>[\s\S]*sxopen:s1[\s\S]*sxopen:s2[\s\S]*<h2 class="sec">I morgen<\/h2>[\s\S]*sxopen:s3/);
+  assert.equal((h.match(/<h2 class="sec">I dag<\/h2>/g) || []).length, 1);
+});
+
+test('Bli med on the card joins with one tap, and a time window still opens the session', () => {
+  const f = open(`SX.sess=[${sess('s2', 'a')},${sess('s3', 'a')}];SX.sess[1].kind='window';SX.sess[1].ends_at=SX.sess[1].starts_at;SX.sess[1].starts_at=new Date(Date.now()+6e4).toISOString();`);
+  assert.match(f.run('sxCard(SX.sess[0])'), /data-a="sxjoin:s2:own:card">Bli med/);
+  assert.match(f.run('sxCard(SX.sess[1])'), /data-a="sxopen:s3">Foreslå tid/);
+});
+
+test('a new session can be sent to a whole group', () => {
+  const f = open(`SX.sess=[${sess('s1abc', 'me')}];SX.part=[];SX.fr=[];SX.chats=[{id:'g1',kind:'group',name:'Morgengjengen',members:['me','a','b']}];ui.sxInv='s1abc';`);
+  assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxask:s1abc:c:g1"><span><b>Morgengjengen<\/b><small>Gruppe · 3 med/);
 });

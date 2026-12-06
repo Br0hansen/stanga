@@ -1296,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 144;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 145;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -8921,7 +8921,7 @@ const jwtBody = t => { try { const b = t.split('.')[1].replace(/-/g, '+').replac
   }
 })();
 
-function sxReset(){ Object.assign(SX, {loaded:false, at:0, me:null, ps:[], fr:[], ppl:{}, sess:[], part:[], prop:[], chats:[], live:new Map(), hidden:false, seenAt:0, prev:0, err:''}); ui.sxView = 'list'; ui.sxTab = ''; ui.sxFilter = 'today'; ui.sxUnder = null; sxBadge(); }
+function sxReset(){ Object.assign(SX, {loaded:false, at:0, me:null, ps:[], fr:[], ppl:{}, sess:[], part:[], prop:[], chats:[], live:new Map(), hidden:false, seenAt:0, prev:0, err:''}); ui.sxView = 'list'; ui.sxTab = ''; ui.sxUnder = null; sxBadge(); }
 
 // Hent alt Sammen-fanen trenger: profilen din, venner, kommende timer, påmeldinger, forslag og navnene på de involverte.
 // quiet: hentingen i bakgrunnen. Da tegnes skjermen bare på nytt hvis noe er endret.
@@ -9420,16 +9420,18 @@ function askParse(body, from){
   const m = /^Blir du med og trener\? ([^\n]{1,160})\n#([\w-]{2,40})$/.exec(String(body || ''));
   return m ? {txt: m[1], s: SX.sess.find(x => x.owner === from && String(x.id).startsWith(m[2])) || null} : null;
 }
-async function sxAsk(sid, fid){
-  const s0 = SX.sess.find(x => x.id === sid), k = sid + ':' + fid;
+// key: «f:<venn>» eller «c:<gruppe>»
+async function sxAsk(sid, key){
+  const s0 = SX.sess.find(x => x.id === sid), k = sid + ':' + key, fid = key.slice(2), grp = key[0] === 'c' && SX.chats.find(c => c.id === fid && c.kind === 'group');
+  if (key[0] === 'c' && !grp) return;
   ui.sxAsked = ui.sxAsked || {};
   if (!s0 || ui.sxAsked[k] || ui.sxBusy) return;
   ui.sxBusy = true;
   try {
-    const dm = SX.chats.find(c => c.kind === 'dm' && chatOther(c) === fid);
-    const cid = dm ? dm.id : await rpc('chat_dm', {friend: fid});   // første melding til en venn: samtalen lages
+    const dm = !grp && SX.chats.find(c => c.kind === 'dm' && chatOther(c) === fid);
+    const cid = grp ? grp.id : dm ? dm.id : await rpc('chat_dm', {friend: fid});   // første melding til en venn: samtalen lages
     await db('messages', '', {method:'POST', body:{conversation_id: cid, body: askBody(s0)}});
-    ui.sxAsked[k] = 1; toast(uname(fid) + ' er invitert'); chatListRefresh();
+    ui.sxAsked[k] = 1; toast((grp ? grp.name : uname(fid)) + ' er invitert'); chatListRefresh();
   } catch(e) { toast(sxErr(e)); }
   finally { ui.sxBusy = false; render(); }
 }
@@ -9593,12 +9595,10 @@ function sxTodayFriends(now = Date.now()){
   }
   return [...seen].map(([id, session]) => ({id, session}));
 }
-function sxListSessions(filter = 'today', now = Date.now()){
-  const me = uid(), today = new Set(sxDaySessions(now).map(s => s.id));
-  const mine = s => s.owner === me || SX.part.some(p => p.session_id === s.id && p.user_id === me);
-  return SX.sess.filter(s => sxEnd(s) > now && (!s.cancelled_at || mine(s)) &&
-    (filter === 'mine' ? mine(s) : filter === 'upcoming' ? Date.parse(s.starts_at) > now && !today.has(s.id) : today.has(s.id) || (s.cancelled_at && dayDiff(s.starts_at) === 0)))
-    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+// Alle timer som ikke er over, i rekkefølge. En avlyst time står bare hvis den er din eller du var med.
+function sxListSessions(now = Date.now()){
+  const me = uid(), mine = s => s.owner === me || SX.part.some(p => p.session_id === s.id && p.user_id === me);
+  return SX.sess.filter(s => sxEnd(s) > now && (!s.cancelled_at || mine(s))).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 }
 function sxPreviewTime(s){
   const short = t => hm(t).replace(/:00$/, '');
@@ -9640,19 +9640,18 @@ function sxCard(s){
   const joined = ps.some(p => p.user_id === me), myProp = props.find(p => p.user_id === me);
   const names = ps.filter(p => p.user_id !== me).map(p => uname(p.user_id));
   const label = own ? 'Din time' : joined ? 'Du er med · ' + uname(s.owner) : 'Med ' + uname(s.owner);
-  const date = (ui.sxFilter || 'today') !== 'today' ? ' · ' + dayLabel(s.starts_at).toLowerCase() : '';
   const status = cancelled ? 'Avlyst' : s.kind === 'window' ? (own && props.length ? props.length + ' tidsforslag' : 'Tidsvindu')
     : names.length ? (names.length > 2 ? names.length + ' andre er med' : names.join(' og ') + ' er med') : 'Fast tid';
   const other = !cancelled && (own || joined) && sxOther(s) && !goesSame(s), x = !cancelled && (own || joined) && !other ? mySessFor(s) : null;
   return `<article class="sx-card sx-session${own ? ' own' : ''}${cancelled ? ' cancelled' : ''}">
-    <div class="sx-top"><span class="tag">${esc(label + date)}</span><span class="sx-sub">${esc(status)}</span></div>
+    <div class="sx-top"><span class="tag">${esc(label)}</span><span class="sx-sub">${esc(status)}</span></div>
     <div class="sx-session-main"><span class="sx-time${s.kind === 'window' ? ' sm' : ''}">${sxTime(s)}</span>
       <div class="sx-session-copy"><b>${esc(s.place || (s.kind === 'window' ? 'Finn et tidspunkt som passer' : w.txt))}</b>
         ${s.place ? `<span class="sx-sub">${esc(s.kind === 'window' ? 'Finn et tidspunkt som passer' : w.txt)}</span>` : ''}</div>
       <button class="sx-session-open" data-a="sxopen:${s.id}" aria-label="${own ? 'Åpne din time' : 'Åpne timen til ' + esc(uname(s.owner))}">›</button></div>
     ${cancelled ? '' : own || joined ? `<button class="sx-session-foot sx-private" data-a="sxopen:${s.id}">${DB_ICON}<span>${other ? 'Din økt · ' + esc(sxOtherTxt(s).trim().split('\n')[0].slice(0, 60) || 'noe annet') : x ? 'Din økt · ' + esc(x.day) : 'Se timen og hvem som er med'}</span><span aria-hidden="true">›</span></button>`
-      : `<div class="sx-session-foot"><span class="sx-sub">${esc(s.plan ? 'Velg samme økt eller din egen' : s.kind === 'window' ? 'Alle kan foreslå tid' : w.lbl)}</span>
-        <button class="btn${s.kind === 'window' ? ' ghost' : ''} sm" data-a="sxopen:${s.id}">${myProp ? 'Ditt forslag: ' + hm(myProp.proposed_at) : s.kind === 'window' ? 'Foreslå tid' : 'Bli med'}</button></div>`}
+      : `<div class="sx-session-foot"><span class="sx-sub">${esc(s.kind === 'window' ? 'Alle kan foreslå tid' : s.plan ? 'Samme økt kan velges etterpå' : w.lbl)}</span>
+        <button class="btn${s.kind === 'window' ? ' ghost' : ''} sm" data-a="${s.kind === 'window' ? 'sxopen:' + s.id : 'sxjoin:' + s.id + ':own:card'}">${myProp ? 'Ditt forslag: ' + hm(myProp.proposed_at) : s.kind === 'window' ? 'Foreslå tid' : 'Bli med'}</button></div>`}
     </article>`;
 }
 function vSxList(){
@@ -9660,18 +9659,19 @@ function vSxList(){
   if (SX.err) h += `<div class="warn">${esc(SX.err)}</div>`;
   if (section === 'friends') return h + vSxFriends(true);
   if (section === 'chat') return vSxChats(h);
-  const filter = ui.sxFilter || 'today', list = sxListSessions(filter), me = uid(), news = sxNews(SX.prev || SX.seenAt);
-  const mine = list.filter(s => s.owner === me || SX.part.some(p => p.session_id === s.id && p.user_id === me));
-  const others = list.filter(s => !mine.includes(s));
+  const list = sxListSessions(), me = uid(), news = sxNews(SX.prev || SX.seenAt);
   h += vSxToday();
   if (news.length) h += `<button class="sx-news-summary" data-a="sxnews"><i aria-hidden="true"></i><span><b>${news.length} nye</b> siden sist</span><span>Se nytt ›</span></button>`;
-  if (!sxFriendIds().length && !SX.sess.length) return h;   // ingenting å filtrere før du har en venn
-  h += `<div class="filt" role="group" aria-label="Vis timer">${[['today','I dag'],['upcoming','Kommende'],['mine','Mine']].map(([k, t]) => `<button data-a="sxfilter:${k}" aria-pressed="${filter === k}">${t}</button>`).join('')}</div><section class="sx-sessions" id="sxSessions" tabindex="-1" aria-label="Timer">`;
-  if (mine.length) h += `<h2 class="sec">${mine.length === 1 && filter === 'today' ? 'Din neste time' : 'Dine timer'}</h2>${mine.map(sxCard).join('')}`;
-  if (others.length) h += `<h2 class="sec">${filter === 'today' ? 'Bli med en venn' : 'Vennenes kommende timer'}</h2>${others.map(sxCard).join('')}`;
-  if (!list.length && sxFriendIds().length) h += `<div class="empty sx-empty"><h2>${filter === 'today' ? 'Ingen flere timer i dag' : filter === 'mine' ? 'Du har ingen kommende timer' : 'Ingen kommende timer'}</h2>
-    <p class="muted">${sxFriendIds().length ? 'Legg ut når du vil trene, så kan vennene dine bli med.' : 'Legg til vennene dine på brukernavn for å se hverandres timer.'}</p>
-    <button class="btn" data-a="${sxFriendIds().length ? 'sxnew' : 'sxtab:friends'}">${sxFriendIds().length ? 'Legg ut en time' : 'Finn venner'}</button></div>`;
+  if (!sxFriendIds().length && !SX.sess.length) return h;   // ingenting å vise før du har en venn
+  // Én liste: alt som kommer, dag for dag. Kortet sier om timen er din, om du er med, eller hvem du kan bli med.
+  h += `<section class="sx-sessions" id="sxSessions" tabindex="-1" aria-label="Timer">`;
+  let day = null;
+  list.forEach(x => { const d = Math.max(0, dayDiff(x.starts_at));   // et vindu som begynte i går, står under i dag
+    if (d !== day) { day = d; h += `<h2 class="sec">${d === 0 ? 'I dag' : esc(dayLabel(x.starts_at))}</h2>`; }
+    h += sxCard(x); });
+  if (!list.length && sxFriendIds().length) h += `<div class="empty sx-empty"><h2>Ingen kommende timer</h2>
+    <p class="muted">Legg ut når du vil trene, så kan vennene dine bli med.</p>
+    <button class="btn" data-a="sxnew">Legg ut en time</button></div>`;
   h += '</section>';
   // Varsler gir først mening når du har en time noen kan bli med på
   if (ui.push === 'off' && !S.settings.pushNo && SX.sess.some(s => !s.cancelled_at && (s.owner === me || SX.part.some(p => p.session_id === s.id && p.user_id === me))))
@@ -9792,8 +9792,10 @@ async function sxSave(){
   // Din økt på timen: neste i programmet eller noe annet. Bare på telefonen din (og i skybackup).
   if (id) { S.sxOther = S.sxOther || {}; if (f.mine === 'other') S.sxOther[id] = {t: sxClean(f.mineTxt)}; else delete S.sxOther[id]; }
   S.settings.sxPlace = body.place || ''; save();
-  ui.sxView = f.id ? 's:' + f.id : 'list';
-  if (!f.id) { ui.sxTab = 'timer'; ui.sxFilter = f.day === 0 ? 'today' : 'upcoming'; ui.sxUnder = 'list'; }
+  // En ny time åpnes med «Hvem vil du invitere?» når du har noen å invitere
+  const askNow = !f.id && id && (sxFriendIds().length || SX.chats.some(c => c.kind === 'group'));
+  ui.sxView = f.id ? 's:' + f.id : askNow ? 's:' + id : 'list';
+  if (!f.id) { ui.sxTab = 'timer'; ui.sxUnder = 'list'; if (askNow) ui.sxInv = id; }
   ui.sxForm = null;
 }
 
@@ -9833,10 +9835,12 @@ function vSxSess(id, sheet = false){
   const pick = p => s.plan ? `<small class="muted">${p.plan === 'same' ? 'samme økt' : 'egen økt'}</small>` : '';
   h += `<h2 class="sec">Med på timen</h2><div class="sx-people"><span>${av(s.owner)}${own ? 'Deg' : uname(s.owner)}</span>${ps.map(p => `<span>${av(p.user_id)}<span>${p.user_id === me ? 'Deg' : uname(p.user_id)}${pick(p)}</span></span>`).join('')}</div>`;
   const ask = own && !ended && !cancelled ? sxFriendIds().filter(f => !ps.some(p => p.user_id === f)) : [];
-  if (ask.length) h += ui.sxInv !== s.id ? `<button class="btn" data-a="sxinv:${s.id}">Inviter en venn</button>`
-    : `<section class="box"><span class="lbl">Hvem vil du invitere?</span><p class="small muted">Vennen får en melding i chatten, med knapp til timen.</p>
-      <div class="plist">${ask.map(f => { const sent = (ui.sxAsked || {})[s.id + ':' + f];
-        return `<button data-a="sxask:${s.id}:${f}"${sent ? ' aria-disabled="true"' : ''}><span><b>${uname(f)}</b><small>${sent ? 'Invitert' : esc(SX.ppl[f] && SX.ppl[f].display_name || 'Venn')}</small></span>${sent ? '<i class="ok-t wsh-ok" aria-hidden="true">✓</i>' : chev}</button>`; }).join('')}</div></section>`;
+  const askG = own && !ended && !cancelled ? SX.chats.filter(c => c.kind === 'group') : [];
+  const askRow = (key, name, sub) => { const sent = (ui.sxAsked || {})[s.id + ':' + key];
+    return `<button data-a="sxask:${s.id}:${key}"${sent ? ' aria-disabled="true"' : ''}><span><b>${name}</b><small>${sent ? 'Invitert' : esc(sub)}</small></span>${sent ? '<i class="ok-t wsh-ok" aria-hidden="true">✓</i>' : chev}</button>`; };
+  if (ask.length || askG.length) h += ui.sxInv !== s.id ? `<button class="btn" data-a="sxinv:${s.id}">Inviter venner</button>`
+    : `<section class="box" id="sxAskBox"><span class="lbl">Hvem vil du invitere?</span><p class="small muted">De får en melding i chatten, med knapp til timen.</p>
+      <div class="plist">${askG.map(c => askRow('c:' + c.id, esc(c.name), 'Gruppe · ' + c.members.length + ' med')).join('')}${ask.map(f => askRow('f:' + f, uname(f), SX.ppl[f] && SX.ppl[f].display_name || 'Venn')).join('')}</div></section>`;
   const ch = SX.chats.find(c => c.session_id === s.id);   // bare eieren og de påmeldte er med i chatten
   if (ch) h += `<button class="btn ghost" data-a="chopen:${ch.id}">Chat for timen${ch.unread ? ' · ' + ch.unread + ' nye' : ''}</button>`;
   if (own && !ended) {
@@ -9968,7 +9972,7 @@ function chatMsgsHTML(){
       h += `<p class="ch-who${me ? ' me' : ''}">${me || dm ? '' : uname(m.user_id) + ' · '}${hm(m.created_at)}</p>`;
     const wd = wodMsgParse(m.body), ak = wd ? null : askParse(m.body, m.user_id);
     h += ak ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du inviterte' : 'Invitasjon til trening'}</span><b>${esc(ak.txt)}</b>
-        ${ak.s && !ak.s.cancelled_at && sxEnd(ak.s) > Date.now() ? `<button class="btn sm" data-a="sxgo:${ak.s.id}">${me ? 'Se timen' : 'Se timen og bli med'}</button>` : '<small>Timen er avlyst eller over</small>'}</div>`
+        ${ak.s && !ak.s.cancelled_at && sxEnd(ak.s) > Date.now() ? `<button class="btn sm" data-a="sxgo:${ak.s.id}">${me ? 'Se timen' : 'Se timen og bli med'}</button>` : '<small>Timen er over, avlyst eller ikke synlig for deg</small>'}</div>`
       : wd ? `<div class="ch-msg ch-wod${me ? ' me' : ''}"><span class="lbl">${me ? 'Du delte en metcon' : 'Metcon til dagens økt'}</span><b>${esc(wd.navn)}</b>
         <pre class="wodtxt">${esc(wd.tekst)}</pre>${me ? '' : wodInDraft(wd) ? '<small>Er i dagens økt</small>' : `<button class="btn sm" data-a="wodget:${m.id}">Legg inn i dagens økt</button>`}</div>`
       : `<div class="ch-msg${me ? ' me' : ''}">${esc(m.body)}</div>`;
@@ -10562,18 +10566,20 @@ document.addEventListener('click', ev => {
     case 'sxopen': sxSheetOpen('s:' + r[0], b.dataset.a); break;
     case 'sxclose': sxSheetClose(); break;
     case 'sxnews': sxSheetOpen('news', b.dataset.a); break;
-    case 'sxfilter': ui.sxFilter = ['today','upcoming','mine'].includes(r[0]) ? r[0] : 'today'; render();
-      if (r[1] === 'show') { const list = $('#sxSessions'); if (list) { list.scrollIntoView({block:'start'}); list.focus({preventScroll:true}); } } break;
+    case 'sxfilter': { const list = $('#sxSessions'); if (list) { list.scrollIntoView({block:'start'}); list.focus({preventScroll:true}); } break; }
     case 'sxnew': sxFormInit(); sxSheetOpen('form', b.dataset.a); break;
     case 'sxedit': { const s0 = SX.sess.find(x => x.id === r[0]); if (s0) { sxFormInit(s0); sxSheetOpen('form', b.dataset.a); } break; }
     case 'sxf': ui.sxForm[r[0]] = r[0] === 'day' ? +r[1] : r[1]; render(); break;
     case 'sxbank': openBank('sx'); break;
-    case 'sxsave': if (ui.sxBusy) break; ui.sxBusy = true; ui.sxMsg = ''; render();
-      sxSave().then(() => { toast(ui.sxView === 'list' ? 'Timen er lagt ut' : 'Endringene er lagret'); return sxLoad(); })
+    case 'sxsave': { if (ui.sxBusy) break; ui.sxBusy = true; ui.sxMsg = ''; render();
+      const isNew = !(ui.sxForm && ui.sxForm.id);
+      sxSave().then(() => { toast(isNew ? 'Timen er lagt ut' : 'Endringene er lagret'); return sxLoad(); })
         .catch(e => { ui.sxMsg = e.status || e.code ? sxErr(e) : e.message; })
-        .finally(() => { ui.sxBusy = false; render(); });
-      break;
-    case 'sxjoin': sxDo(() => db('participants', '', {method:'POST', body:{session_id: r[0], plan: r[1] === 'same' ? 'same' : 'own'}}), r[1] === 'same' ? 'Du er med og kjører samme økt' : 'Du er med'); break;
+        .finally(() => { ui.sxBusy = false; render(); const box = isNew && $('#sxAskBox'); if (box && box.scrollIntoView) box.scrollIntoView({block: 'center'}); });
+      break; }
+    case 'sxjoin': sxDo(() => db('participants', '', {method:'POST', body:{session_id: r[0], plan: r[1] === 'same' ? 'same' : 'own'}}), r[1] === 'same' ? 'Du er med og kjører samme økt' : 'Du er med')
+      // Fra kortet: har eieren lagt ut økta si, åpnes timen, der du kan bytte til samme økt
+      .then(() => { const s0 = SX.sess.find(x => x.id === r[0]); if (r[2] === 'card' && s0 && s0.plan && SX.part.some(q => q.session_id === s0.id && q.user_id === uid())) sxSheetOpen('s:' + s0.id, b.dataset.a); }); break;
     case 'sxother': sxSetOther(r[0], r[1] === '1'); render(); toast(r[1] === '1' ? 'Du kjører noe annet på timen' : 'Du kjører neste økt i programmet'); break;
     case 'sxplan': sxDo(() => db('participants', 'session_id=eq.' + r[0] + '&user_id=eq.' + uid(), {method:'PATCH', body:{plan: r[1]}}), r[1] === 'same' ? 'Du kjører samme økt' : 'Du kjører din egen økt'); break;
     case 'sxstart': guestStart(r[0]); break;
@@ -10595,7 +10601,7 @@ document.addEventListener('click', ev => {
     case 'sxdel': ui.sxView = 'list'; sxDo(() => db('sessions', 'id=eq.' + r[0], {method:'DELETE'}), 'Timen er slettet'); break;
     case 'sxinvite': sxShareInvite(); break;
     case 'sxinv': ui.sxInv = r[0]; render(); break;
-    case 'sxask': sxAsk(r[0], r[1]); break;
+    case 'sxask': sxAsk(r[0], r.slice(1).join(':')); break;
     case 'sxcopy': navigator.clipboard.writeText(r.join(':')).then(() => toast('Navnet er kopiert'), () => toast('Klarte ikke å kopiere. Navnet er ' + r.join(':'))); break;
     case 'sxadd': sxDo(() => db('friendships', '', {method:'POST', body:{addressee: r[0]}}), 'Forespørselen er sendt').then(() => { const el = $('#sxRes'); if (el) el.innerHTML = sxResHTML(); }); break;
     case 'sxaccept': sxDo(() => db('friendships', 'requester=eq.' + r[0] + '&addressee=eq.' + uid(), {method:'PATCH', body:{status:'accepted', accepted_at: new Date().toISOString()}}), 'Dere er venner nå'); break;

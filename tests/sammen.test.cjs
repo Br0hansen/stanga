@@ -41,7 +41,7 @@ test('excludes self, pending requests and non-friends from daily count',()=>{
 });
 test('includes earlier times today but excludes cancelled and future days',()=>{
   const c=fixture();c.SX.sess=[session('past','a','2026-11-04T07:00:00+01:00'),session('cancel','b','2026-11-04T18:00:00+01:00',{cancelled_at:'2026-11-03T12:00:00Z'}),session('later','b','2026-11-05T18:00:00+01:00')];
-  assert.deepEqual(ids(c.sxTodayFriends()),['a']);assert.equal(c.sxListSessions('today').length,0);
+  assert.deepEqual(ids(c.sxTodayFriends()),['a']);assert.deepEqual(ids(c.sxListSessions()),['later']);
 });
 test('includes an overnight window and excludes one ending exactly at midnight',()=>{
   const c=fixture();c.SX.sess=[session('overnight','a','2026-11-03T23:00:00+01:00',{kind:'window',ends_at:'2026-11-04T01:00:00+01:00'}),session('boundary','b','2026-11-03T22:00:00+01:00',{ends_at:'2026-11-04T00:00:00+01:00'})];
@@ -51,25 +51,25 @@ test('uses local calendar day through the 25-hour daylight-saving transition',()
   const c=fixture('2026-10-25T12:00:00+01:00');c.SX.sess=[session('late','a','2026-10-25T23:30:00+01:00'),session('tomorrow','b','2026-10-26T00:00:00+01:00')];
   assert.deepEqual(ids(c.sxDaySessions()),['late']);
 });
-test('today filter sorts active times and retains only relevant cancellations',()=>{
+test('the list sorts active times and retains only relevant cancellations',()=>{
   const c=fixture();c.SX.sess=[session('late','b','2026-11-04T19:00:00+01:00'),session('cancel-friend','a','2026-11-04T17:00:00+01:00',{cancelled_at:'x'}),session('mine-cancel','me','2026-11-04T16:00:00+01:00',{cancelled_at:'x'}),session('early','a','2026-11-04T15:00:00+01:00')];
-  assert.deepEqual(ids(c.sxListSessions('today')),['early','mine-cancel','late']);
+  assert.deepEqual(ids(c.sxListSessions()),['early','mine-cancel','late']);
 });
-test('mine filter includes owned and joined times, across days',()=>{
+test('the list has your own, joined and friends times, across days, in order',()=>{
   const c=fixture();c.SX.sess=[session('own','me','2026-11-04T15:00:00+01:00'),session('joined','a','2026-11-05T16:00:00+01:00'),session('other','b','2026-11-04T18:00:00+01:00')];c.SX.part=[{session_id:'joined',user_id:'me'}];
-  assert.deepEqual(ids(c.sxListSessions('mine')),['own','joined']);
+  assert.deepEqual(ids(c.sxListSessions()),['own','other','joined']);
 });
-test('upcoming filter excludes today and current overnight windows',()=>{
+test('the list runs from today, through an overnight window, into the days after',()=>{
   const c=fixture();c.SX.sess=[session('today','a','2026-11-04T15:00:00+01:00'),session('overnight','a','2026-11-04T23:00:00+01:00',{kind:'window',ends_at:'2026-11-05T02:00:00+01:00'}),session('tomorrow','b','2026-11-05T16:00:00+01:00')];
-  assert.deepEqual(ids(c.sxListSessions('upcoming')),['tomorrow']);
+  assert.deepEqual(ids(c.sxListSessions()),['today','overnight','tomorrow']);
 });
 test('escapes user names and locations in new summary and cards',()=>{
   const c=fixture();c.SX.ppl.a.display_name='<img src=x onerror=alert(1)>';const s=session('one','a','2026-11-04T18:00:00+01:00',{place:'<script>alert(1)</script>'});c.SX.sess=[s];
   assert.match(c.vSxToday(),/&lt;img/);assert.doesNotMatch(c.vSxToday(),/<img/);assert.match(c.sxCard(s),/&lt;script&gt;/);
 });
-test('friend card opens detail first and never requests the private workout',()=>{
+test('friend card joins with one tap and never requests the private workout',()=>{
   const c=fixture();let calls=0;c.mySessFor=()=>{calls++;return{day:'SECRET'};};const s=session('one','a','2026-11-04T18:00:00+01:00',{plan:{}});const html=c.sxCard(s);
-  assert.equal(calls,0);assert.doesNotMatch(html,/SECRET|sxjoin:/);assert.match(html,/data-a="sxopen:one"/);
+  assert.equal(calls,0);assert.doesNotMatch(html,/SECRET/);assert.match(html,/data-a="sxjoin:one:own:card">Bli med/);assert.match(html,/data-a="sxopen:one"/);
 });
 test('expired detail is read-only, including no private start-workout action',()=>{
   const c=fixture();c.SX.sess=[session('old','a','2026-11-04T07:00:00+01:00',{plan:{}})];c.SX.part=[{session_id:'old',user_id:'me'}];
