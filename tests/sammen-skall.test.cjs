@@ -142,3 +142,21 @@ test('a new session can be sent to a whole group', () => {
   const f = open(`SX.sess=[${sess('s1abc', 'me')}];SX.part=[];SX.fr=[];SX.chats=[{id:'g1',kind:'group',name:'Morgengjengen',members:['me','a','b']}];ui.sxInv='s1abc';`);
   assert.match(f.run(`vSxSess('s1abc',true)`), /data-a="sxask:s1abc:c:g1"><span><b>Morgengjengen<\/b><small>Gruppe · 3 med/);
 });
+
+test('a guest in the same session gets the weight they lifted last when there is no share of 1RM', () => {
+  // Eieren har ingen maks i øvelsen (f: null) eller har ikke satt vekt (f: 0). Gjesten har løftet begge før.
+  const plan = {prog:'', day:'Fri økt', ex:[
+    {l:'squat', n:'Knebøy', b:1, r:'squat', s:[{t:5, f:.8}]},
+    {l:'row', n:'Roing', b:1, r:null, s:[{t:8, f:null}, {t:8, f:null}]},
+    {l:'bench', n:'Benk', b:1, r:null, s:[{t:8, f:0}]},
+    {l:'ohp', n:'Press', b:1, r:null, s:[{t:8, f:null}]}]};
+  const g = open(`S.maxes={squat:100};SX.sess=[${sess('s1', 'a')}];SX.sess[0].plan=${JSON.stringify(plan)};
+    S.history=[{date:'2026-12-01',ex:[{lift:'row',sets:[{t:8,w:52.5,d:8},{t:8,w:55,d:8}]},{lift:'bench',sets:[{t:8,w:60,d:8}]}]}];`);
+  const ex = JSON.parse(g.run('JSON.stringify(guestSess(SX.sess[0]).ex)'));
+  assert.deepEqual(ex[0].sets.map(y => y.w), [80]);        // andel av egen 1RM, som før
+  assert.deepEqual(ex[1].sets.map(y => y.w), [55, 55]);    // sist løftet
+  assert.equal(ex[1].hint, '');
+  assert.deepEqual(ex[2].sets.map(y => y.w), [60]);        // eieren hadde 0 kg: fortsatt gjestens egen vekt
+  assert.deepEqual(ex[3].sets.map(y => y.w), [20]);        // aldri løftet: stanga og et hint, som før
+  assert.match(ex[3].hint, /velg den selv/);
+});

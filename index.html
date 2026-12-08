@@ -1296,7 +1296,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 145;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 146;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -9319,9 +9319,11 @@ function guestSess(s){
       // En øvelse appen din ikke har (en venns egen), blir din egen med samme navn
       if (!LIFTS[e.l] && /^c_[a-z0-9_]{1,40}$/.test(e.l)) { S.custom = S.custom || {}; S.custom[e.l] = {n: String(e.n || 'Øvelse').replace(/[<>&"`]/g, '').slice(0, 40), bar: e.b ? 1 : 0}; mergeCustom(); save(); }
       const rm = e.r ? rmOf(e.r) : null, bar = LIFTS[e.l] && LIFTS[e.l].bar ? BAR() : 0;
+      // Uten andel av 1RM (eieren mangler maks eller har ikke satt vekt): det du løftet sist i øvelsen
+      const last = lastW(e.l);
       return {key: e.l, lift: e.l, slot: e.l, tag: e.tag, rest: e.rest, wu: e.wu, adj: true, rpFree: e.rir != null || undefined, rir: e.rir,
-        hint: e.s.some(y => y.f == null) ? 'Appen kunne ikke regne ut vekten, så velg den selv med − og +.' : '',
-        sets: e.s.map(y => Object.assign({t: y.t, w: y.f == null ? bar : y.f ? Math.max(bar, r25(y.f * rm)) : 0, am: !!y.am, d: null}, y.c ? {c: y.c} : {}))};
+        hint: last == null && e.s.some(y => y.f == null) ? 'Appen kunne ikke regne ut vekten, så velg den selv med − og +.' : '',
+        sets: e.s.map(y => Object.assign({t: y.t, w: y.f ? Math.max(bar, r25(y.f * rm)) : last != null ? last : y.f == null ? bar : 0, am: !!y.am, d: null}, y.c ? {c: y.c} : {}))};
     })};
   if (w) { x.wod = {id: w.i, navn: wodTitle(w), tekst: w.x, resultat: ''}; x.metcon = true; }
   else {
