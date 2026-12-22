@@ -261,7 +261,7 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 
 - **Blokker:** Teknikk (uke 1–4), grunnstyrke (5–8), styrke (9–12), styrke og kraft (13–16). Uke 4, 8, 12 og 16 er lette: to sett og omtrent 80 % av vekta du løftet sist.
 - **Sett og reps:** Hovedløftene (knebøy, benk, markløft, skulderpress) går fra 2 × 10 til 4 × 5. Støtteøvelsene går 8, 10 og 12 reps i hver blokk. Pull-ups, Nordic hamstring, planker, hopp og kast har egne løp.
-- **Vekter:** Knebøy og markløft kan øke 2,5 kg hver vanlige uke, benk og skulderpress i uke 5, 7, 9, 11, 13 og 15, og støtteøvelsene i uke 5, 9 og 13. Vekta går bare opp når alle reps satt i økta før. Én bom: samme vekt. To på rad: omtrent 10 % ned. Startvektene er valgfrie. Tomme felt starter lett, og forslaget bruker aldri det noen andre har løftet på samme telefon.
+- **Vekter:** Knebøy og markløft kan øke 2,5 kg hver vanlige uke, benk og skulderpress i uke 5, 7, 9, 11, 13 og 15, og støtteøvelsene i uke 5, 9 og 13. Vekta går bare opp når alle reps satt i økta før. Én bom: samme vekt. To på rad: omtrent 10 % ned. Startvektene er valgfrie. Programsiden forklarer hvordan du finner dem (10 reps med omtrent 4 igjen), og det grå tallet i feltet er forslaget appen bruker når det står tomt. Tomme felt starter lett, og forslaget bruker aldri det noen andre har løftet på samme telefon.
 - **Uten kilo og på tid:** Øvelser med kroppsvekt, strikk, medisinball og hopp viser bare reps (`nw`). Planke og Copenhagen-planke føres i sekunder (`sec`), og − og + går i steg på 5 sekunder.
 - **Teknisk:** `HB_SCH` (sett og reps per uke), `HB_INC` (uker med økning), `HB_CAT` (bytter), `HB_DAYS`, `buildHb` og `progressHb` i `index.html`. Testene står i `tests/idrettsstyrke-ungdom.test.cjs`.
 

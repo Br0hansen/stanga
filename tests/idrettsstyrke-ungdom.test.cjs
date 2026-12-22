@@ -62,3 +62,12 @@ test('swap under Oppsett: pull-ups to pulldown gets a weight, and it is remember
   f.run(`S.draft.ex[2].sets.forEach(x=>{x.w=35;x.d=x.t;});progress(prog('ungdom16'),S.active,S.draft);S.active.idx=4;S.draft=buildSession(prog('ungdom16'),S.active);`);
   assert.equal(f.state('S.draft.ex[2].sets[0].w'), 35);
 });
+
+test('the program page explains how to find the start weight, and shows the default in each empty field', () => {
+  const f = fixture('ungdom16');
+  const html = f.run("S.active=null;vHbStart(prog('ungdom16'))");
+  assert.match(html, /Slik finner du startvekta/);
+  assert.match(html, /data-key="bench"[^>]*placeholder="20" value=""/);
+  assert.match(html, /data-key="l_dumbbell_lunges"[^>]*placeholder="4" value=""/);
+  assert.match(fixture('ungdom16').state('S.draft.ex[1].hint'), /Omtrent 4: riktig/);
+});

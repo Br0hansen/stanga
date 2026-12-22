@@ -12,7 +12,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}.hb-how{margin:0;padding-left:20px}.hb-how li{margin:0 0 8px}
+</style>
 <title>Stanga</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1298,7 +1299,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 150;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 151;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -2622,7 +2623,8 @@ function buildHb(p, a){
     const hint = [
       !ri && !pos.w ? 'Varm opp i 10 minutter først. Ha med en voksen som kan løftene.' : '',
       !ri && pos.dl ? 'Lett uke: to sett og god margin. Du skal gå fra økta og føle deg frisk.' : '',
-      !nw && !st ? 'Første gang: juster med − og + til du kunne tatt omtrent ' + (pos.dl ? 5 : 4) + ' reps til.' : '',
+      !nw && !st ? (pos.dl ? 'Første gang: juster med − og + til du kunne tatt minst 5 reps til.'
+        : 'Første gang: finn vekta. Etter settet, tenk: Hvor mange flere kunne jeg tatt? 6 eller flere: øk. Omtrent 4: riktig. 2 eller færre: gå ned. Bruk − og + før neste sett.') : '',
       st && st.miss && !pos.dl ? 'Samme vekt som sist. Ta alle repsene med god teknikk, så går den opp igjen.' : '', cue].filter(Boolean).join(' ');
     return Object.assign({key: 'hb.' + slot, lift: L, slot: L, hbSlot: slot, cat, rest, wu: ri > 1 ? 'short' : null, adj: !nw || undefined, hint,
       tag: [side && side[0].toUpperCase() + side.slice(1), fast ? 'Eksplosivt' : free ? '' : HB_RIR[pos.w] + ' reps i reserve'].filter(Boolean).join(' · '),
@@ -2675,10 +2677,21 @@ function hbProg(){
 function vHbStart(p){
   const a = S.active && S.active.programId === p.id ? S.active : null;
   const cur = L => { if (!a) return null; const k = Object.keys(a.hb || {}).find(x => x.endsWith(':' + L)); return k ? a.hb[k].w : (a.hb0 || {})[L] || null; };
-  return `<h2 class="sec">Startvekter</h2><div class="box" style="gap:0">${Object.keys(p.inputs).map((l, i) => { const v = cur(l);
+  // Forslaget appen bruker når feltet er tomt, står grått i feltet
+  const std = L => fmt(Math.max(hbMin(L), HB_DAYS.flat().find(r => r[3] === L)[4]));
+  return `<h2 class="sec">Startvekter</h2>
+    <p class="small">Riktig startvekt er en du klarer 10 reps med, og kunne tatt <b>omtrent 4 til</b>. Vet du den ikke, la feltet stå tomt. Da starter du på det grå tallet og justerer i første økt.</p>
+    <details class="about"><summary>Slik finner du startvekta</summary><div class="about-in"><ol class="small hb-how">
+      <li>Start lett, for eksempel med tom stang. Ta 10 rolige reps (8 i støtteøvelsene) med god teknikk.</li>
+      <li>Spør deg selv: Hvor mange flere kunne jeg tatt?</li>
+      <li><b>6 eller flere:</b> øk til neste vekt, hvil 2 minutter og prøv igjen.</li>
+      <li><b>Omtrent 4:</b> dette er startvekta.</li>
+      <li><b>2 eller færre,</b> eller teknikken glipper: gå ned.</li></ol>
+      <p class="small">Eksempel i benkpress: 20 kg, 10 til. 25 kg, 7 til. 30 kg, 4 til. Startvekta er 30 kg. Blir de siste repsene tydelig tregere, er vekta tung nok. Er du i tvil, velg den letteste. Ikke test maks.</p></div></details>
+    <div class="box" style="gap:0">${Object.keys(p.inputs).map((l, i) => { const v = cur(l);
       return `<div class="field"><label for="in-${i}">${esc(liftName(l))}${LIFTS[l].db ? ' <span class="muted">per manual</span>' : ''}</label>
-        <span class="inp"><input id="in-${i}" data-key="${l}" type="text" inputmode="decimal" placeholder="–" value="${v ? fmt(v) : ''}">kg</span></div>`; }).join('')}</div>
-    <p class="muted small">Du kan la feltene stå tomme. Da starter appen lett, og du justerer med − og + i første økt. Riktig startvekt er en du kunne tatt omtrent 4 reps til med. Ingen makstest.</p>`;
+        <span class="inp"><input id="in-${i}" data-key="${l}" type="text" inputmode="decimal" placeholder="${std(l)}" value="${v ? fmt(v) : ''}">kg</span></div>`; }).join('')}</div>
+    <p class="muted small">De grå tallene er forsiktige anslag, ikke regnet ut fra deg. Appen husker vekta du brukte i siste sett.</p>`;
 }
 const hbSlots = () => HB_DAYS.flatMap((d, di) => d.map((r, ri) => di + '.' + ri));
 const hbSwapRows = (p, a) => `<h2 class="sec">Øvelser i programmet</h2>${HB_DAYS.map((rows, di) => `<div class="box" style="gap:0"><span class="lbl">${HB_DAYN[di]}</span>${rows.map(([cat, , , def], ri) => {
