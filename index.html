@@ -1298,7 +1298,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 147;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 148;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -7783,7 +7783,8 @@ function vPlanTab(){
     <div class="program-sections" role="group" aria-label="Seksjoner i Program">${[['plan','Plan'],['setup','Oppsett'],['library','Bibliotek']].map(([k,n]) => `<button data-a="programsection:${k}" aria-pressed="${tab === k}" aria-controls="program-content">${n}</button>`).join('')}</div>`;
   if (tab === 'library') return h + `<section class="program-library" id="program-content">${vPrograms(!p, true)}</section>`;
   if (!p) return h + `<section class="box" id="program-content"><h2>Ingen aktivt program</h2><p class="small muted">Velg et opplegg fra biblioteket for å få en plan og velge startvekter.</p><button class="btn" data-a="programsection:library">Finn et program</button></section>`;
-  if (tab === 'setup') return h + `<section class="program-setup" id="program-content"><div class="box"><span class="lbl">Aktivt program</span><h2>${esc(p.name)}</h2><p class="small muted">Endringer her gjelder programmet fremover.</p></div>
+  if (tab === 'setup') return h + `<section class="program-setup" id="program-content"><div class="box"><span class="lbl">Aktivt program</span><h2>${esc(p.name)}</h2><p class="small muted">Endringer her gjelder programmet fremover.</p>
+      ${p.prog === 'user' ? `<button class="btn" data-a="pe:edit:${p.id}">${PD()[p.id] ? 'Fortsett på utkastet' : 'Endre programmet'}</button>` : ''}</div>
     <div class="plist">
       <button data-a="trainingpart:weights"><span><b>Arbeidsvekter og treningsmaks</b><small>Juster vektene som styrer kommende økter</small></span>${chev}</button>
       ${slotsOf(p).length ? `<button data-a="trainingpart:swaps"><span><b>Øvelser og bytter</b><small>Velg øvelsene du bruker fast i programmet</small></span>${chev}</button>` : ''}

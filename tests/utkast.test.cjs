@@ -96,3 +96,14 @@ test('turning off the light week in a saved program sticks', () => {
   f.click('pe:edit:' + id); f.run('delete ui.pe.d.deload;'); f.click('pe:save');
   assert.equal(f.state(`UP()['${id}'].deload || false`), false);
 });
+
+test('Oppsett has a button that edits the active program, only for your own programs', () => {
+  const f = fixture();
+  f.run(`ui.tab='plan';ui.detail=null;ui.programTab='setup';`);
+  assert.doesNotMatch(f.run('vPlanTab()'), /pe:edit/);   // StrongLifts
+  const id = program(f);
+  f.run(`S.active=newInstance(prog('${id}'));ui.detail=null;ui.stack=[];ui.programTab='setup';`);
+  assert.match(f.run('vPlanTab()'), new RegExp('<button class="btn" data-a="pe:edit:' + id + '">Endre programmet<'));
+  f.click('pe:edit:' + id); f.click('pe:sets:0:0:1'); f.click('pe:cancel');
+  assert.match(f.run('vPlanTab()'), />Fortsett på utkastet</);
+});
