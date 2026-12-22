@@ -1298,7 +1298,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 148;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 149;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -5854,6 +5854,14 @@ function vLogEdit(){
 const listNo = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1];
 
 // Lager en ny instans fra tallene i feltene på programsiden. Brukes både til å aktivere og til å vise planen.
+// Avslutt uten å lagre: alt i dagens økt kastes, loggen og programmet er urørt, og den samme økta bygges på nytt
+function discardSession(){
+  const s = S.draft; if (!s || s.guest) return;
+  (s.photos || []).forEach(phForget);
+  S.draft = null; ui.confirm = null; ui.summary = null; ui.setUndo = null; ui.fix = null; exerciseMenuClear();
+  ui.rest = null; updateRest();
+  save(); render(); toTop(); toast('Økta er avsluttet uten å lagres. ' + s.day + ' står klar til neste gang.');
+}
 function newInstance(p){
   if (p.prog === 'athx') return axInstance(p);
   const a = {programId:p.id, startedAt:Date.now(), idx:0, lifts:{}, tm:{}};
@@ -6928,6 +6936,14 @@ function vTodayLeave(p, s, g, tot, anyTouched){
   // Planen ligger under Program og fri økt under Fremgang, så her står bare det som gjelder dagens økt
   else {
     const a = S.active, swap = canSwapDay(p, a, s);
+    // Startet: økta kan avsluttes uten spor i loggen eller programmet
+    if (s.go || anyTouched) {
+      const lost = [anyTouched ? 'settene' : '', s.wod || s.pete || s.metcon ? 'metcon og kondisjon' : '', (s.note || '').trim() ? 'notatet' : '', (s.photos || []).length ? 'bildene' : ''].filter(Boolean);
+      h += ui.confirm === 'discard' ? `<section class="box skipbox" aria-live="polite"><p><b>Avslutte uten å lagre?</b></p>
+        <p class="small">${lost.length ? listNo(lost).replace(/^./, c => c.toUpperCase()) + ' fra i dag slettes. ' : ''}Økta kommer ikke i loggen, og vektene står som de er. ${esc(s.day)} står klar til neste gang. Dette kan ikke angres.</p>
+        <div class="row"><button class="btn danger sm" data-a="discard">Ja, avslutt</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`
+        : '<button class="btn ghost" data-a="confirm:discard">Avslutt uten å lagre</button>';
+    }
     if (ui.confirm === 'swapday' && swap) h += `<section class="box skipbox" aria-live="polite"><p><b>Hvilken økt vil du ta i dag?</b></p>
       <div class="plist">${swapOpts(p, a).map(f => `<button data-a="swapday:${f.idx}"><span><b>${esc(f.s.day)}</b><small>${esc(f.s.ex.slice(0, 3).map(e => { const t = Math.max(...e.sets.map(x => x.w)); return liftName(e.lift) + (t > 0 ? ' ' + fmt(t) + ' kg' : ''); }).join(' · '))}</small></span>${chev}</button>`).join('')}</div>
       <p class="small">${esc(s.day)} blir neste økt, så du tar den neste gang du trener. Etterpå fortsetter programmet som før, og ingen økter eller vekter går tapt.${s.wod ? ' Metconen du har valgt, følger ikke med.' : ''}</p>
@@ -10596,6 +10612,7 @@ document.addEventListener('click', ev => {
     case 'swapday': swapDay(+r[0]); break;
     case 'swapback': swapBack(); break;
     case 'dismiss': ui.summary = null; render(); break;
+    case 'discard': discardSession(); break;
     case 'startday': if (S.draft) { S.draft.go = Date.now(); ui.confirm = null; save(); render(); followExercise(todayCurrent(S.draft)); } break;
     case 'skip': ui.rest = null; updateRest(); break;
     case 'sxmode': ui.sxMode = r[0]; ui.sxMsg = ''; ui.sxForgotSent = false; render(); break;
