@@ -255,15 +255,15 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 - **Pauser og evaluering:** 2,5 min pause, 90 s på beinspark. Etter uke 4, 8 og 12 minner appen deg om å evaluere arbeidsvekter, kroppsvekt, muskelvekst, metconer og restitusjon. Deload er ikke lagt inn, men tas ved behov.
 - **Teknisk:** `HH_WEEKS`, `HH_HPC`, `HH_DAYS`, `buildHh` og `progressHh` i `index.html`. Instansen har `rm` (10RM), `est` (siste anslag), `hpc` (arbeidsvekt i HPC) og `blk` (blokka, 0–2).
 
-## Håndball styrke 16 uker
+## Idrettsstyrke ungdom
 
-**Program under Program → Bibliotek.** Styrke for unge håndballspillere utenom sesongen. Tre helkroppsøkter i uka (A, B og C), hopp eller kast først og kasteskulder til slutt. Vil du bare trene 12 uker, stopper du etter uke 12.
+**Program under Program → Bibliotek.** 16 uker styrke for unge idrettsutøvere utenom sesongen, særlig i håndball og andre idretter med hopp, kast og retningsendringer. Tre helkroppsøkter i uka (A, B og C), hopp eller kast først og skuldre til slutt. Vil du bare trene 12 uker, stopper du etter uke 12.
 
 - **Blokker:** Teknikk (uke 1–4), grunnstyrke (5–8), styrke (9–12), styrke og kraft (13–16). Uke 4, 8, 12 og 16 er lette: to sett og omtrent 80 % av vekta du løftet sist.
 - **Sett og reps:** Hovedløftene (knebøy, benk, markløft, skulderpress) går fra 2 × 10 til 4 × 5. Støtteøvelsene går 8, 10 og 12 reps i hver blokk. Pull-ups, Nordic hamstring, planker, hopp og kast har egne løp.
 - **Vekter:** Knebøy og markløft kan øke 2,5 kg hver vanlige uke, benk og skulderpress i uke 5, 7, 9, 11, 13 og 15, og støtteøvelsene i uke 5, 9 og 13. Vekta går bare opp når alle reps satt i økta før. Én bom: samme vekt. To på rad: omtrent 10 % ned. Startvektene er valgfrie. Tomme felt starter lett, og forslaget bruker aldri det noen andre har løftet på samme telefon.
 - **Uten kilo og på tid:** Øvelser med kroppsvekt, strikk, medisinball og hopp viser bare reps (`nw`). Planke og Copenhagen-planke føres i sekunder (`sec`), og − og + går i steg på 5 sekunder.
-- **Teknisk:** `HB_SCH` (sett og reps per uke), `HB_INC` (uker med økning), `HB_CAT` (bytter), `HB_DAYS`, `buildHb` og `progressHb` i `index.html`. Testene står i `tests/handball.test.cjs`.
+- **Teknisk:** `HB_SCH` (sett og reps per uke), `HB_INC` (uker med økning), `HB_CAT` (bytter), `HB_DAYS`, `buildHb` og `progressHb` i `index.html`. Testene står i `tests/idrettsstyrke-ungdom.test.cjs`.
 
 ## Pete Plan
 

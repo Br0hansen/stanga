@@ -2533,7 +2533,7 @@ const broSwapRows = (p, a) => `<h2 class="sec">Øvelser i Brosesh</h2>${BRO_DAYS
       <select id="rpsw-${slot}" data-rpswap="${slot}" data-def="${def}">${BRO_CAT[cat].ex.map(l => `<option value="${l}"${l === cur ? ' selected' : ''}>${esc(liftName(l))}</option>`).join('')}</select></div>`; }).join('')}</div>`).join('')}
   <p class="muted small">Byttet gjelder plassen ut programmet. Alternativene og videoene er fra RP Strength sine guider for hver muskel. Første gang i en ny øvelse finner du vekta i økta.</p>`;
 
-/* ---------- Håndball styrke 16 uker (Jonas sitt program for ungdom) ----------
+/* ---------- Idrettsstyrke ungdom, 16 uker (Jonas sitt program) ----------
    Tre helkroppsøkter i uka utenom sesongen. Fire blokker på fire uker: teknikk, grunnstyrke, styrke, og styrke og kraft.
    Siste uke i hver blokk er lett: to sett, omtrent 80 % av vekta og god margin.
    HB_SCH: sett × reps (eller sekunder) for hver av de 16 ukene. Hovedløftene går fra 2×10 til 4×5, støtteøvelsene fra 8 til 12 reps
@@ -2569,7 +2569,7 @@ const HB_CAT = {
   hb_row:{n:'Roing', ex:['l_seated_cable_rows','csrow','row','dbrow']},
   hb_ham:{n:'Bakside lår', ex:['l_natural_glute_ham_raise','l_lying_leg_curls','l_seated_leg_curl']},
   hb_plank:{n:'Planke', ex:['l_plank','l_side_bridge']},
-  hb_cuff:{n:'Kasteskulder', ex:['l_external_rotation_with_band','l_external_rotation_with_cable','l_external_rotation','l_face_pull']},
+  hb_cuff:{n:'Skulderrotasjon', ex:['l_external_rotation_with_band','l_external_rotation_with_cable','l_external_rotation','l_face_pull']},
   hb_cast:{n:'Kast', ex:['l_stanga_medisinballkast_i_vegg']},
   hb_hinge:{n:'Markløft', ex:['trapbar','l_stanga_kettlebell_markloft','deadlift','rdl']},
   hb_pull:{n:'Pull-ups og nedtrekk', ex:['l_pullups','pulldown','l_band_assisted_pull_up','l_stanga_pull_ups_med_hjelp_noytralt_grep','l_chin_up']},
@@ -2667,8 +2667,8 @@ function hbProg(){
   const inputs = {};
   HB_DAYS.flat().forEach(r => { if (r[4] && !LIFTS[r[3]].bw) inputs[r[3]] = 0; });
   const line = r => { const u = HB_TIME.includes(r[1]) ? ' sek' : '', f = HB_SCH[r[1]], q = x => x[0] + ' × ' + x[1]; return [LIFTS[r[3]].n, q(f[0]) + ' → ' + q(f[14]) + u + (r[2] ? ' ' + r[2] : '')]; };
-  return {id: 'hb16', name: 'Håndball styrke 16 uker', origin: 'Eget program for ungdom', level: 'Nybegynner', perWeek: '3', prog: 'hb', total: HB_WEEKS * 3,
-    summary: 'Styrke for unge håndballspillere, laget for perioden utenom sesongen. Tre helkroppsøkter i uka med hopp eller kast først, så styrke for bein, press og trekk, og til slutt kjerne og kasteskulder. Hver fjerde uke er lett. Vil du bare trene 12 uker, stopper du etter uke 12.',
+  return {id: 'ungdom16', name: 'Idrettsstyrke ungdom', origin: 'Eget program', level: 'Nybegynner', perWeek: '3', prog: 'hb', total: HB_WEEKS * 3,
+    summary: 'Styrke for unge idrettsutøvere, laget for perioden utenom sesongen. Passer særlig for håndball og andre idretter med hopp, kast og retningsendringer. 16 uker med tre helkroppsøkter i uka: hopp eller kast først, så styrke for bein, press og trekk, og til slutt kjerne og skuldre. Hver fjerde uke er lett. Vil du bare trene 12 uker, stopper du etter uke 12.',
     rule: 'Vekta går bare opp når alle reps sitter. Knebøy og markløft kan øke 2,5 kg hver vanlige uke, benkpress og skulderpress omtrent annenhver uke. Støtteøvelsene går fra 8 til 12 reps først, og vekta øker i uke 5, 9 og 13. Mangler du reps, står vekta. Skjer det to ganger på rad, går den ned omtrent 10 %. Lette uker har to sett og omtrent 80 % av vekta. Hopp, kast, planker og Nordic hamstring øker i kvalitet, tid eller reps, ikke i kilo.',
     days: HB_DAYN.map((n, di) => ({name: n, lines: HB_DAYS[di].map(line)})), inputs, inputLabel: 'Startvekt'};
 }
@@ -4630,15 +4630,15 @@ const GUIDE = {
     metconRefs:['eddens','schumann'],
     watch:'Blir det tunge løftet tyngre enn RPE 8, ta av vekt samme dag. Skaler volumet hvis skuldre eller albuer protesterer.'
   },
-  hb16: {
-    focus:'Grunnstyrke i hele kroppen, spenst og kastekraft, og styrke rundt kne, lyske og kasteskulder.',
-    fits:'Håndballspillere fra omtrent 14 år som er ferdige med sesongen, kan møte tre ganger i uka og har en voksen som kan løftene til stede.',
-    notFor:'Deg som er midt i sesongen. Da er tre økter for mye oppå håndball og kamper, og to korte økter i uka holder. Har du en skade, snakk med fysioterapeut eller lege først.',
+  ungdom16: {
+    focus:'Grunnstyrke i hele kroppen, spenst og kastekraft, og styrke rundt kne, lyske og skulder.',
+    fits:'Idrettsutøvere fra omtrent 14 år, for eksempel i håndball, som er ferdige med sesongen, kan møte tre ganger i uka og har en voksen som kan løftene til stede.',
+    notFor:'Deg som er midt i sesongen. Da er tre økter for mye oppå trening og kamper, og to korte økter i uka holder. Har du en skade, snakk med fysioterapeut eller lege først.',
     how:'Fire blokker på fire uker. Hovedløftene går fra 2 × 10 med lett vekt til 4 × 5 med tyngre vekt. Støtteøvelsene går fra 8 til 12 reps i hver blokk før vekta øker. Hopp og kast kommer først, mens beina er friske. Siste uke i hver blokk er lett.',
     science:[
       ['Fagmiljøer innen idrettsmedisin og styrketrening støtter styrketrening for ungdom når den er tilpasset og har kvalifisert oppfølging.','H',['lloyd']],
       ['Strukturert oppvarming med balanse, styrke og landingsteknikk ga omtrent halvparten så mange spillere med kne- og ankelskader i norsk ungdomshåndball. Den erstattes ikke av dette programmet.','B',['olsen']],
-      ['Øvelser for kasteskulderen tre ganger i uka ga færre skulderplager. Studien er på elitespillere, og brukte flere øvelser enn her.','B',['andersson']],
+      ['Skulderøvelser tre ganger i uka ga færre skulderplager hos elitespillere i håndball. Studien er på voksne, og brukte flere øvelser enn her.','B',['andersson']],
       ['Du trenger ikke trene til failure. Programmet holder minst 2 reps i reserve.','A',['grgic','moran']],
       ['Selve programmet er ikke testet i studier.','H',[]]
     ],
@@ -4646,7 +4646,7 @@ const GUIDE = {
       ['Folk responderer svært ulikt på samme trening. I vekstspurten kan både styrke og koordinasjon svinge fra uke til uke.','B',['hubal']],
       ['Vektene framover i planen er et tak. Det er helt normalt å stå på samme vekt i flere uker.','H',[]]
     ],
-    metcon:'Regn med håndball, gym og løping når du legger opp uka. Ha minst én hel fridag, og unngå hard kondisjon rett før økta.',
+    metcon:'Regn med idretten din, gym og løping når du legger opp uka. Ha minst én hel fridag, og unngå hard kondisjon rett før økta.',
     metconRefs:[],
     watch:'Stølhet er greit, smerte er det ikke. Vondt i kne, hæl, rygg eller skulder er vanlig i vekstspurten: ta ned belastningen, og kontakt fysioterapeut eller lege hvis det ikke gir seg. Ingen makstester. Spis nok og sov 8–10 timer.'
   },
@@ -6052,7 +6052,7 @@ function newInstance(p){
   const a = {programId:p.id, startedAt:Date.now(), idx:0, lifts:{}, tm:{}};
   // Brosesh: ingen felt. Vektene finner du i økta, og appen husker dem.
   if (p.prog === 'bro') { Object.assign(a, {bro:{}, sets:{}, lett:{}, blk:0}); return a; }
-  // Håndball: startvektene er valgfrie. Tomme felt finner du i økta.
+  // Idrettsstyrke ungdom: startvektene er valgfrie. Tomme felt finner du i økta.
   if (p.prog === 'hb') {
     Object.assign(a, {hb:{}, hb0:{}});
     Object.keys(p.inputs).forEach((k, i) => { const v = parseFloat(String(($('#in-' + i) || {}).value || '').replace(',', '.')); if (v > 0) a.hb0[k] = v; });
@@ -7611,7 +7611,7 @@ const PROG_WHAT = {
   mmc12:'Styrke, metcon og finisher i hver økt', emc12:'Styrke og EMOM-er med fire stasjoner',
   cir12:'Styrke og kretser med en ny øvelse hvert minutt', cbe12:'Tre av fire baseløft per uke i rotasjon, med kondisjon',
   bro:'Muskelvekst: tre helkroppsøkter, deload i uke 6 og 12',
-  hb16:'For unge håndballspillere: styrke, hopp og kast utenom sesongen',
+  ungdom16:'For unge idrettsutøvere: styrke, hopp og kast i 16 uker',
   hybrid:'Velg treningsdager, 8–16 uker og muskelfokus',
   hh12:'Muskelvekst, styrke og metcon i hver økt, 36 styrkesett i uka',
   rp3:'Hypertrofi: helkropp tre dager, mesosykluser med deload', rpkb:'Tung knebøy og benk én dag, to RP-dager med volum', nf5:'Hypertrofi: fem dager delt på muskelgrupper, mesosykluser med deload'};
