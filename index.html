@@ -1259,6 +1259,8 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
 .pe-rules b{font-weight:600;font-size:15px}
 .pe-rules small{color:var(--chalk-2);font-size:13px}
 .pe-st{display:flex;flex-wrap:wrap;gap:8px}
+.pe-dock .btn{font-size:17px;padding-inline:8px}
+@media(max-width:359px){.pe-dock .btn{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -1296,7 +1298,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 146;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 147;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -4789,10 +4791,39 @@ function importProg(c, extra){
 }
 
 /* ---------- Redigering ----------
-   ui.pe = {d: arbeidskopien, open: 'di:ei' (øvelsen som er åpen), add: di (søk etter øvelse i økt di), q, confirm}.
+   ui.pe = {d: arbeidskopien, open: 'di:ei' (øvelsen som er åpen), add: di (søk etter øvelse i økt di), q, confirm,
+            did: nøkkelen til utkastet, base: programmet slik det var da du begynte (JSON)}.
    Tekstfeltene oppdaterer kopien uten å tegne siden på nytt, så tastaturet blir stående. */
 const blankProg = () => ({name:'', sched: {mode:'rot', per: 3, wd: defaultWd(1, 3)}, days: [{name:'Økt A', ex: []}]});
-function peOpen(d, id){ ui.pe = {d, id: id || null, open: null, add: d.days.length && !d.days[0].ex.length ? 0 : null, q: '', confirm: null, err: ''};
+/* Utkast. Lagres i S.progDrafts[nøkkel] = {d, id, at} ved hver endring, så du kan jobbe med et program over flere dager.
+   Nøkkelen er programmets id når du endrer et program (ett utkast per program), ellers en ny. Programmet selv
+   er urørt til du lagrer det. Er alt satt tilbake slik det var, finnes det ikke noe utkast. */
+const PD = () => S.progDrafts || (S.progDrafts = {});
+function peKeep(force){
+  const P = ui.pe; if (!P) return false;
+  if (force) P.keep = true;
+  const now = JSON.stringify(P.d), old = PD()[P.did];
+  if (!P.keep && now === P.base) { if (old) { delete PD()[P.did]; save(); } }
+  else if (!old || JSON.stringify(old.d) !== now) { PD()[P.did] = {d: clone(P.d), id: P.id, at: Date.now()}; save(); }
+  const st = $('#peStat'); if (st) st.textContent = peStat();
+  return !!PD()[P.did];
+}
+const draftWhen = t => { const k = dayDiff(t), c = new Date(t); return (k === 0 ? 'i dag' : k === -1 ? 'i går' : dateFmt(t)) + ' kl. ' + [c.getHours(), c.getMinutes()].map(x => String(x).padStart(2, '0')).join('.'); };
+const peStat = () => { const x = ui.pe && PD()[ui.pe.did];
+  return !ui.storageOK ? 'Utkastet kan ikke lagres på denne telefonen nå.' : x ? 'Utkast lagret ' + draftWhen(x.at) : 'Det du gjør her, lagres som utkast underveis.'; };
+// Åpner et utkast der du slapp. Er programmet det hører til borte, blir det et nytt program.
+function peResume(key){
+  const x = PD()[key]; if (!x) return;
+  const up = x.id && UP()[x.id] && !UP()[x.id].gone ? UP()[x.id] : null;
+  peOpen(clone(x.d), up && up.id, {did: key, base: JSON.stringify(up || blankProg())});
+}
+function vDrafts(){
+  const list = Object.entries(PD()).sort((a, b) => b[1].at - a[1].at); if (!list.length) return '';
+  return `<h2 class="sec">Utkast</h2><div class="plist">${list.map(([k, x]) => { const n = userExs(x.d).length, up = x.id && UP()[x.id];
+    return `<button data-a="pe:resume:${k}"><span><b>${esc(String(x.d.name || '').trim() || 'Uten navn')}</b><small>${up && !up.gone ? 'Endringer i ' + esc(up.name) : 'Nytt program'} · ${x.d.days.length + (x.d.days.length === 1 ? ' økt' : ' økter')} · ${n + (n === 1 ? ' øvelse' : ' øvelser')}</small><small>Sist endret ${draftWhen(x.at)}</small></span>${chev}</button>`; }).join('')}</div>`;
+}
+function peOpen(d, id, more){ ui.pe = Object.assign({d, id: id || null, open: null, add: d.days.length && !d.days[0].ex.length ? 0 : null, q: '', confirm: null, err: '',
+    did: id || newId('k_'), base: JSON.stringify(d)}, more || {});
   (ui.stack = ui.stack || []).push(ui.detail); ui.detail = 'pedit'; ui.tab = 'plan'; ui.confirm = null; render(); toTop(); }
 // Forslag når en øvelse legges til: stangøvelser lineært 3×5, resten dobbel progresjon 3×8–12, kondisjon fast
 function peDefaults(lift, r){
@@ -4845,8 +4876,9 @@ function vProgEdit(){
       <div class="row pe-acts"><button class="btn sm" data-a="pe:exopen:${k}">Ferdig</button>
         <button class="btn ghost sm" data-a="pe:exdel:${k}">Fjern øvelsen</button></div></div>`;
   };
-  return `<button class="link" data-a="pe:cancel">‹ Avbryt</button>
+  return `<button class="link" data-a="pe:cancel">‹ Tilbake</button>
     <header class="head"><h1>${P.id ? 'Endre program' : 'Lag eget program'}</h1></header>
+    <p class="muted small" id="peStat">${peStat()}</p>
     <div class="box"><label for="peName" class="lbl">Navn</label>
       <input id="peName" class="txt" type="text" maxlength="40" data-pe="name" value="${esc(d.name)}" placeholder="For eksempel Overkropp og bein" autocomplete="off"></div>
     <h2 class="sec">Øktene</h2>
@@ -4876,17 +4908,28 @@ function vProgEdit(){
     <div class="box"><label class="chk"><input type="checkbox" data-pedl="1"${d.deload ? ' checked' : ''}> Lett uke hver 4. uke</label>
       <p class="small muted">Halvparten av settene og 10 % lettere vekt. Vektene står den uka, og etterpå fortsetter du der du var. Øvelser med Bølge har sin egen lette uke i samme uke.</p></div>
     ${P.id && S.active && S.active.programId === P.id ? '<p class="muted small">Programmet er aktivt. Endringene gjelder fra neste økt du ikke har begynt på. Vektene følger øvelsene, så du mister ikke det du har bygd opp.</p>' : ''}
-    <div class="dock" id="dock">${P.err ? `<p class="ferr pe-err" role="alert">${esc(P.err)}</p>` : ''}<div class="dock-act"><button class="btn" data-a="pe:save">${P.id ? 'Lagre endringene' : 'Lagre programmet'}</button></div></div>`;
+    ${!PD()[P.did] ? '' : P.confirm === 'drop' ? `<div class="box skipbox" aria-live="polite"><p class="small">${P.id ? 'Endringene i utkastet forsvinner. Programmet blir som det var.' : 'Utkastet slettes for godt.'}</p>
+      <div class="row"><button class="btn danger sm" data-a="pe:drop">${P.id ? 'Ja, forkast' : 'Ja, slett'}</button><button class="btn ghost sm" data-a="pe:noconfirm">Nei</button></div></div>`
+      : `<button class="link" data-a="pe:confirm:drop">${P.id ? 'Forkast endringene' : 'Slett utkastet'}</button>`}
+    <div class="dock" id="dock">${P.err ? `<p class="ferr pe-err" role="alert">${esc(P.err)}</p>` : ''}<div class="dock-act pe-dock"><button class="btn ghost" data-a="pe:draft">Lagre utkast</button><button class="btn" data-a="pe:save">${P.id ? 'Lagre endringene' : 'Lagre programmet'}</button></div></div>`;
 }
 function peAct(r){
-  const P = ui.pe, cmd = r[0]; if (!P && !['new', 'edit', 'copy'].includes(cmd)) return;
+  const P = ui.pe, cmd = r[0]; if (!P && !['new', 'edit', 'copy', 'resume', 'del'].includes(cmd)) return;
   const d = P && P.d, ex = () => d.days[+r[1]].ex[+r[2]];
   const clampHi = e => { if (e.hi <= e.reps) e.hi = e.reps + 1; };
   switch (cmd) {
     case 'new': return peOpen(blankProg());
-    case 'edit': { const up = UP()[r[1]]; if (up) peOpen(clone(up), up.id); return; }
+    case 'edit': { const up = UP()[r[1]]; if (PD()[r[1]]) peResume(r[1]); else if (up) peOpen(clone(up), up.id); return; }
+    case 'resume': return peResume(r[1]);
     case 'copy': { const c = copyOf(prog(r[1])); if (c) { peOpen(c); toast('Kopien er klar. Endre det du vil, og lagre.'); } return; }
-    case 'cancel': ui.pe = null; ui.detail = (ui.stack || []).pop() || null; render(); toTop(); return;
+    case 'cancel': { const kept = peKeep(); ui.pe = null; ui.detail = (ui.stack || []).pop() || null; render(); toTop();
+      if (kept) toast('Utkastet ligger under Program → Bibliotek'); return; }
+    case 'draft':
+      if (!P.id && !String(d.name).trim() && !userExs(d).length) { P.err = 'Gi programmet et navn eller legg til en øvelse først.'; render(); return; }
+      peKeep(true); ui.pe = null; ui.detail = 'library'; ui.stack = []; render(); toTop();
+      toast(ui.storageOK ? 'Utkastet er lagret. Åpne det her når du vil fortsette.' : 'Utkastet kunne ikke lagres på denne telefonen.'); return;
+    case 'drop': delete PD()[P.did]; ui.pe = null; ui.detail = (ui.stack || []).pop() || null; save(); render(); toTop();
+      toast(P.id ? 'Endringene er forkastet' : 'Utkastet er slettet'); return;
     case 'mode': d.sched.mode = r[1]; if (r[1] === 'week' && !d.sched.wd.some(x => x != null)) d.sched.wd = defaultWd(d.days.length, d.sched.per); break;
     case 'per': d.sched.per = Math.min(7, Math.max(1, d.sched.per + +r[1])); break;
     case 'dayadd': d.days.push({name: 'Økt ' + 'ABCDEFG'[d.days.length], ex: []}); P.add = d.days.length - 1; P.q = ''; P.open = null; break;
@@ -4901,7 +4944,7 @@ function peAct(r){
       e.rest = +r[3] > 0 ? (up || e.rest) : (dn || e.rest); break; }
     case 'addopen': P.add = +r[1]; P.q = ''; P.open = null; render(); { const q = $('#peQ'); if (q) q.focus(); } return;
     case 'addclose': P.add = null; P.q = ''; break;
-    case 'addex': { const lr = EXLIB[+r[2]]; if (!lr) return; d.days[+r[1]].ex.push(peDefaults(libKey(lr), lr)); P.q = '';
+    case 'addex': { const lr = EXLIB[+r[2]]; if (!lr) return; d.days[+r[1]].ex.push(peDefaults(libKey(lr), lr)); P.q = ''; peKeep();
       toast(lr[0] + ' er lagt til'); render(); const q = $('#peQ'); if (q) q.focus(); return; }
     case 'addown': { const nm = String(P.q).replace(/[<>&"`]/g, '').trim().slice(0, 40); if (!nm) return;
       const k = newId('c_'); S.custom = S.custom || {}; S.custom[k] = {n: nm, bar: 0}; mergeCustom(); save();
@@ -4919,7 +4962,7 @@ function peAct(r){
     case 'save': return peSave();
     case 'del': return peDelete(r[1]);
   }
-  P.err = ''; render();
+  P.err = ''; peKeep(); render();
 }
 function peSave(){
   const P = ui.pe, d = P.d;
@@ -4934,8 +4977,8 @@ function peSave(){
   }
   const id = P.id || newId('u_'), old = UP()[id];
   const up = Object.assign({}, old || {}, clone(d), {id, rev: Date.now()});
-  delete up.gone;
-  UP()[id] = up;
+  delete up.gone; if (!d.deload) delete up.deload;   // skrudd av: skal ikke arves fra den gamle
+  UP()[id] = up; delete PD()[P.did];
   // Et aktivt program: neste økt bygges på nytt hvis du ikke har begynt på den
   if (S.active && S.active.programId === id && !draftTouched()) { dropOwnDraft(); delete S.active.wkDay; delete S.active.wkIdx; }
   ui.pe = null; save();
@@ -4945,7 +4988,7 @@ function peSave(){
 function peDelete(id){
   const up = UP()[id]; if (!up) return;
   if (S.active && S.active.programId === id) { toast('Programmet er aktivt. Bytt til et annet program først.'); return; }
-  up.gone = true; ui.confirm = null; save();
+  up.gone = true; delete PD()[id]; ui.confirm = null; save();
   ui.detail = 'library'; ui.stack = []; render(); toTop(); toast(up.name + ' er slettet. Loggen beholder øktene.');
 }
 
@@ -4965,7 +5008,7 @@ function vUserStart(p){
 function vUserActs(p){
   if (p.prog !== 'user') return COPYABLE(p) ? `<button class="btn ghost" data-a="pe:copy:${p.id}">Kopier og lag ditt eget</button>` : '';
   const id = p.id, act = S.active && S.active.programId === id;
-  return `<div class="row pe-pacts"><button class="btn ghost sm" data-a="pe:edit:${id}">Endre</button><button class="btn ghost sm" data-a="pe:copy:${id}">Kopier</button>
+  return `<div class="row pe-pacts"><button class="btn ghost sm" data-a="pe:edit:${id}">${PD()[id] ? 'Fortsett på utkastet' : 'Endre'}</button><button class="btn ghost sm" data-a="pe:copy:${id}">Kopier</button>
       <button class="btn ghost sm" data-a="ps:pick:${id}">Del med en venn</button>
       ${act ? '' : ui.confirm === 'pdel:' + id ? `<button class="btn danger sm" data-a="pe:del:${id}">Ja, slett</button><button class="btn ghost sm" data-a="cancel">Nei</button>`
         : `<button class="btn ghost sm" data-a="confirm:pdel:${id}">Slett</button>`}</div>
@@ -7364,7 +7407,7 @@ const PROG_WHAT = {
 // Dine egne programmer og de du har fått, øverst i biblioteket
 function vMine(act){
   const mine = Object.values(UP()).filter(u => !u.gone && u.id !== act).sort((a, b) => a.name.localeCompare(b.name, 'no'));
-  return `<h2 class="sec">Dine programmer</h2><div class="plist">${mine.map(u => `
+  return `${vDrafts()}<h2 class="sec">Dine programmer</h2><div class="plist">${mine.map(u => `
       <button data-a="open:${u.id}"><span><b>${esc(u.name)}</b><small>${esc(userWhat(u))}</small><small>${u.by ? 'Delt av ' + esc(u.by) : 'Laget av deg'}</small></span>${chev}</button>`).join('')}
       <button data-a="pe:new"><span><b>+ Lag eget program</b><small>Velg øvelser, sett, reps og hvordan vekta øker</small></span>${chev}</button></div>
     <h2 class="sec">Ferdige programmer</h2>`;
@@ -10782,7 +10825,7 @@ document.addEventListener('input', ev => {
     const [k, i, j] = ev.target.dataset.pe.split(':');
     if (k === 'name') ui.pe.d.name = ev.target.value; else if (k === 'day' && ui.pe.d.days[+i]) ui.pe.d.days[+i].name = ev.target.value;
     else if (k === 'tempo' && ui.pe.d.days[+i] && ui.pe.d.days[+i].ex[+j]) { const t = String(ev.target.value).replace(/[<>&"`]/g, '').slice(0, 24), e = ui.pe.d.days[+i].ex[+j]; if (t.trim()) e.tempo = t; else delete e.tempo; }
-    return;
+    peKeep(); return;
   }
   else if (ev.target.id === 'peQ' && ui.pe) { ui.pe.q = ev.target.value; const r = $('#peRes'); if (r) r.innerHTML = peResHTML(ev.target.value, ev.target.dataset.peq); return; }
   else if (ev.target.dataset && ev.target.dataset.sxother) { const id = ev.target.dataset.sxother;
@@ -10847,10 +10890,10 @@ document.addEventListener('change', ev => {
   // Egen metcon: klokka leser teksten på nytt. Bare linja oppdateres, så et trykk på Start klokke ikke forsvinner.
   if (ev.target.id === 'wodTxt' && S.draft && S.draft.wod) { const d = $('.wodbox .ck-go p'); if (d) d.textContent = ckDesc(ckFromWod(S.draft.wod)) + (ckCd() ? ' · ' + ckCd() + ' s nedtelling' : ''); return; }
   if (ev.target.dataset && ev.target.dataset.pw) { pwSave(ev.target); return; }
-  if (ev.target.dataset && ev.target.dataset.pewd != null && ui.pe) { const v = ev.target.value; ui.pe.d.sched.wd[+ev.target.dataset.pewd] = v === '' ? null : +v; ui.pe.err = ''; return; }
-  if (ev.target.dataset && ev.target.dataset.pedl && ui.pe) { if (ev.target.checked) ui.pe.d.deload = true; else delete ui.pe.d.deload; return; }
+  if (ev.target.dataset && ev.target.dataset.pewd != null && ui.pe) { const v = ev.target.value; ui.pe.d.sched.wd[+ev.target.dataset.pewd] = v === '' ? null : +v; ui.pe.err = ''; peKeep(); return; }
+  if (ev.target.dataset && ev.target.dataset.pedl && ui.pe) { if (ev.target.checked) ui.pe.d.deload = true; else delete ui.pe.d.deload; peKeep(); return; }
   if (ev.target.dataset && ev.target.dataset.pelink && ui.pe) { const [di, ei] = ev.target.dataset.pelink.split(':').map(Number), e = ui.pe.d.days[di] && ui.pe.d.days[di].ex[ei];
-    if (e && ei > 0) { if (ev.target.checked) e.link = true; else delete e.link; render(); } return; }
+    if (e && ei > 0) { if (ev.target.checked) e.link = true; else delete e.link; peKeep(); render(); } return; }
   if (ev.target.dataset && ev.target.dataset.pebar && S.custom && S.custom[ev.target.dataset.pebar]) {
     S.custom[ev.target.dataset.pebar].bar = ev.target.checked ? 1 : 0; mergeCustom(); save(); return; }
   if (ev.target.dataset && ev.target.dataset.max) {
