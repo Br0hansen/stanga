@@ -303,7 +303,7 @@ test('RP programs follow the sheet: 10RM percentages, reps in reserve, ratings a
 });
 test('RP slots swap within the sheet categories, and the new exercises are in the library',()=>{
   const f=fixture('nf5');
-  assert.equal(f.state("EXLIB.length"),449);
+  assert.equal(f.state("EXLIB.length"),452);
   assert.ok(f.state("RP_CAT.vtri.ex.every(l=>LIFTS[l])"));
   assert.ok(f.state("Object.values(RP_CAT).flatMap(c=>c.ex).every(l=>EXLIB.some(r=>libKey(r)===l))"));
   // Oppsett: plassen får en øvelse fra kategorien, og økta bygges på nytt

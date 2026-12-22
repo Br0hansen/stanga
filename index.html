@@ -1298,7 +1298,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 149;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 150;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -1339,7 +1339,7 @@ const ALTS = slot => Object.keys(LIFTS).filter(k => LIFTS[k].alt === slot);
 
 /* ---------- Øvelsesbiblioteket ----------
    365 øvelser valgt ut fra Free Exercise DB (github.com/yuhonas/free-exercise-db, Unlicense: fri bruk),
-   med norske navn, pluss 66 øvelser databasen mangler (wall balls, burpees, kettlebell swing, øvelsene fra RP-arkene og flere).
+   med norske navn, pluss 69 øvelser databasen mangler (wall balls, burpees, kettlebell swing, øvelsene fra RP-arkene og flere).
    Felt: [norsk navn, søkeord (engelsk navn), utstyr, kategori, hovedmuskler, stang (viser skiver), nøkkel i LIFTS, id i databasen].
    Har appen øvelsen fra før, peker nøkkelen dit, så det blir ett navn og én vekt. Id-en gir bilder og fremgangsmåte senere. */
 const EXLIB = [
@@ -1792,7 +1792,10 @@ const EXLIB = [
 ["Tricepspress over hodet i kabel","Cable Overhead Triceps Extension","Kabel","Styrke","triceps",0,"","Stanga_Tricepspress_over_hodet_i_kabel"],
 ["Omvendt skullcrusher","Inverted Skullcrusher bodyweight","Kroppsvekt","Styrke","triceps",0,"","Stanga_Omvendt_skullcrusher"],
 ["Triceps pushdown i maskin","Machine Triceps Pushdown","Maskin","Styrke","triceps",0,"","Stanga_Triceps_pushdown_i_maskin"],
-["Ettbeins tåhev på trappetrinn","Single-Leg Stair Calf Raise","Kroppsvekt","Styrke","legger",0,"","Stanga_Ettbeins_tahev_pa_trappetrinn"]
+["Ettbeins tåhev på trappetrinn","Single-Leg Stair Calf Raise","Kroppsvekt","Styrke","legger",0,"","Stanga_Ettbeins_tahev_pa_trappetrinn"],
+["Medisinballkast i vegg","medicine ball wall throw chest pass","Medisinball","Plyometri","bryst, skuldre",0,"","Stanga_Medisinballkast_i_vegg"],
+["Skøytehopp","skater jump lateral bound sidehopp","Kroppsvekt","Plyometri","forside lår, sete",0,"","Stanga_Skoytehopp"],
+["Copenhagen-planke","copenhagen plank adductor","Kroppsvekt","Styrke","innside lår",0,"","Stanga_Copenhagen_planke"]
 ];
 // Øvelsene i biblioteket som appen ikke har fra før, blir egne øvelser med nøkkel l_<id>. Da kan de brukes i egne programmer.
 // Instruksjonsvideoer på YouTube, fra lenkene i RP-arkene. Nøkkelen er løftet, verdien er video-id-en.
@@ -2443,7 +2446,7 @@ const BRO_DAYS = [
    ['bro_calves',2,10,15,'l_standing_calf_raises',40,'i']]
 ];
 const BRO_DAYN = ['Økt A', 'Økt B', 'Økt C'], BRO_WEEKS = 12, BRO_RIR = ['3', '3', '2', '2', '1–2'];
-const catOf = c => BRO_CAT[c] || RP_CAT[c];
+const catOf = c => BRO_CAT[c] || RP_CAT[c] || HB_CAT[c];
 // Videoknappen: Brosesh viser videoene fra RP-guidene, de andre programmene videoene fra arket
 const vidOf = L => (S.active && S.active.programId === 'bro' && BRO_VID[L]) || EXVID[L];
 const broRirTxt = r => r + (r === '1' ? ' rep' : ' reps') + ' i reserve';
@@ -2529,6 +2532,160 @@ const broSwapRows = (p, a) => `<h2 class="sec">Øvelser i Brosesh</h2>${BRO_DAYS
     return `<div class="field"><label for="rpsw-${slot}">${BRO_CAT[cat].n}</label>
       <select id="rpsw-${slot}" data-rpswap="${slot}" data-def="${def}">${BRO_CAT[cat].ex.map(l => `<option value="${l}"${l === cur ? ' selected' : ''}>${esc(liftName(l))}</option>`).join('')}</select></div>`; }).join('')}</div>`).join('')}
   <p class="muted small">Byttet gjelder plassen ut programmet. Alternativene og videoene er fra RP Strength sine guider for hver muskel. Første gang i en ny øvelse finner du vekta i økta.</p>`;
+
+/* ---------- Håndball styrke 16 uker (Jonas sitt program for ungdom) ----------
+   Tre helkroppsøkter i uka utenom sesongen. Fire blokker på fire uker: teknikk, grunnstyrke, styrke, og styrke og kraft.
+   Siste uke i hver blokk er lett: to sett, omtrent 80 % av vekta og god margin.
+   HB_SCH: sett × reps (eller sekunder) for hver av de 16 ukene. Hovedløftene går fra 2×10 til 4×5, støtteøvelsene fra 8 til 12 reps
+   i hver blokk, og hopp, kast og planker har egne løp.
+   HB_INC: ukene vekta kan gå opp. Den går bare opp når alle reps satt i økta før. Bom: samme vekt. To bom på rad: 10 % ned.
+   Lette uker flytter ikke vekta. Hopper du over en økt, står vekta.
+   HB_DAYS: per økt [kategori, løp, «per bein» o.l., standardøvelse, forslag i kg første gang, økning i kg, uker med økning, pause, råd].
+   Manualer går alltid minst til neste manual som finnes (dbStep).
+   Instansen: a.hb["dag.rad:løft"] = {w: vekt neste vanlige uke, last: sist løftet (lette uker regnes herfra), miss: bom på rad}, a.hb0[løft] = startvekt fra programsiden, a.swaps[plass] = valgt øvelse.
+   Øvelser uten vekt (kroppsvekt, strikk, medisinball, hopp) har flagget nw, og øvelser på tid har sec. */
+const HB_WEEKS = 16, HB_DAYN = ['Økt A', 'Økt B', 'Økt C'];
+const HB_RIR = ['4', '3–4', '3', '5+', '3', '3', '2', '5+', '3', '2–3', '2', '5+', '3', '2–3', '2', '5+'];
+const HB_BLOCK = ['Teknikk', 'Grunnstyrke', 'Styrke', 'Styrke og kraft'];
+const hbSch = t => t.split(' ').map(x => x.split('×').map(Number));
+const HB_SCH = {
+  main: hbSch('2×10 2×10 3×10 2×8 3×8 3×8 3×8 2×8 3×6 3×6 4×6 2×6 3×5 3×5 4×5 2×5'),
+  acc:  hbSch('2×8 2×10 3×8 2×8 3×8 3×10 3×12 2×8 3×8 3×10 3×12 2×8 3×8 3×10 3×12 2×8'),
+  pull: hbSch('2×5 2×5 3×5 2×4 3×5 3×6 3×6 2×5 3×6 3×7 3×7 2×5 3×7 3×8 3×8 2×6'),
+  nord: hbSch('2×4 2×4 2×5 2×3 2×5 3×4 3×5 2×3 3×5 3×5 3×6 2×4 3×6 3×6 3×6 2×4'),
+  plank: hbSch('2×25 2×30 3×30 2×20 3×30 3×35 3×40 2×30 3×40 3×45 3×45 2×30 3×45 3×45 3×45 2×30'),
+  cop:  hbSch('2×10 2×15 2×15 2×10 2×15 2×20 2×20 2×15 2×20 2×25 2×25 2×15 2×25 2×30 2×30 2×15'),
+  rot:  hbSch('2×10 2×10 3×10 2×10 3×10 3×12 3×12 2×10 3×10 3×12 3×12 2×10 3×10 3×12 3×12 2×10'),
+  cuff: hbSch('2×12 2×15 2×15 2×12 2×12 2×15 2×15 2×12 2×12 2×15 2×15 2×12 2×12 2×15 2×15 2×12'),
+  jump: hbSch('3×3 3×3 3×4 2×3 3×4 3×4 3×4 2×3 3×4 3×4 3×4 2×3 4×3 4×3 4×3 2×3'),
+  cast: hbSch('3×4 3×4 3×5 2×4 3×5 3×5 3×5 2×4 3×5 3×5 3×5 2×4 3×5 3×5 3×5 2×4')
+};
+const HB_TIME = ['plank', 'cop'], HB_FAST = ['jump', 'cast'];
+const HB_INC = {week: [2,3,5,6,7,9,10,11,13,14,15], half: [5,7,9,11,13,15], block: [5,9,13], none: []};
+const HB_CAT = {
+  hb_jump:{n:'Hopp', ex:['l_stanga_bokshopp','l_freehand_jump_squat']},
+  hb_squat:{n:'Knebøy', ex:['squat','l_goblet_squat','frontsquat','boxsquat','l_leg_press']},
+  hb_press:{n:'Press', ex:['bench','dbbench','l_pushups','l_push_ups_with_feet_elevated','l_machine_bench_press']},
+  hb_row:{n:'Roing', ex:['l_seated_cable_rows','csrow','row','dbrow']},
+  hb_ham:{n:'Bakside lår', ex:['l_natural_glute_ham_raise','l_lying_leg_curls','l_seated_leg_curl']},
+  hb_plank:{n:'Planke', ex:['l_plank','l_side_bridge']},
+  hb_cuff:{n:'Kasteskulder', ex:['l_external_rotation_with_band','l_external_rotation_with_cable','l_external_rotation','l_face_pull']},
+  hb_cast:{n:'Kast', ex:['l_stanga_medisinballkast_i_vegg']},
+  hb_hinge:{n:'Markløft', ex:['trapbar','l_stanga_kettlebell_markloft','deadlift','rdl']},
+  hb_pull:{n:'Pull-ups og nedtrekk', ex:['l_pullups','pulldown','l_band_assisted_pull_up','l_stanga_pull_ups_med_hjelp_noytralt_grep','l_chin_up']},
+  hb_lunge:{n:'Utfall', ex:['l_dumbbell_lunges','l_dumbbell_rear_lunge','l_stanga_gaende_utfall_med_manualer']},
+  hb_ohp:{n:'Skulderpress', ex:['l_dumbbell_shoulder_press','l_seated_dumbbell_press','ohp']},
+  hb_cop:{n:'Innside lår', ex:['l_stanga_copenhagen_planke','l_side_bridge']},
+  hb_side:{n:'Sidehopp', ex:['l_stanga_skoytehopp']},
+  hb_split:{n:'Ettbeinsknebøy', ex:['bulgarian','l_dumbbell_lunges','l_dumbbell_rear_lunge']},
+  hb_incl:{n:'Skråpress', ex:['inclinedb','incline','l_pushups']},
+  hb_glute:{n:'Hofte', ex:['l_barbell_hip_thrust','rdl']},
+  hb_row1:{n:'Enarms roing', ex:['dbrow','csrow','l_seated_cable_rows']},
+  hb_rot:{n:'Kjerne', ex:['l_pallof_press','l_pallof_press_with_rotation','l_standing_cable_wood_chop']}
+};
+const HB_CUFF = ['hb_cuff','cuff','per arm','l_external_rotation_with_band',0,0,'none',45,'Litt strammere strikk i uke 5, 9 og 13. Rolig og kontrollert, aldri til skulderen er utslitt.'];
+const HB_DAYS = [
+  [['hb_jump','jump','','l_stanga_bokshopp',0,0,'none',90,'Land mykt og stille, og gå ned fra kassa. Høyere kasse først når landingen sitter.'],
+   ['hb_squat','main','','squat',20,2.5,'week',150,'Er stanga for tung, bytt til goblet squat til teknikken er trygg.'],
+   ['hb_press','main','','bench',20,2.5,'half',150,'Ha alltid en som sikrer.'],
+   ['hb_row','acc','','l_seated_cable_rows',20,2.5,'block',90,'Dra skulderbladene sammen og hold brystet oppe.'],
+   ['hb_ham','nord','','l_natural_glute_ham_raise',0,0,'none',90,'Nordic hamstring: senk så sakte du klarer. Bruk strikk som hjelp i starten.'],
+   ['hb_plank','plank','','l_plank',0,0,'none',60,'Stram mage og sete. Går 45 sekunder lett, løft én fot om gangen.'], HB_CUFF],
+  [['hb_cast','cast','','l_stanga_medisinballkast_i_vegg',0,0,'none',90,'Kast så hardt du kan. Tyngre ball bare hvis farten holder seg.'],
+   ['hb_hinge','main','','trapbar',30,2.5,'week',150,'Rett rygg i alle reps. Vekta er stanga og skivene til sammen.'],
+   ['hb_pull','pull','','l_pullups',20,2.5,'none',120,'Klarer du ikke repsene, bytt til strikk eller nedtrekk.'],
+   ['hb_lunge','acc','per bein','l_dumbbell_lunges',4,2,'block',90,'Kneet peker samme vei som tærne.'],
+   ['hb_ohp','main','','l_dumbbell_shoulder_press',4,1,'half',120,'Stram magen, så korsryggen ikke svaier.'],
+   ['hb_cop','cop','per side','l_stanga_copenhagen_planke',0,0,'none',60,'Start med kneet på benken. Gå til ankelen når det går lett.'], HB_CUFF],
+  [['hb_side','jump','per side','l_stanga_skoytehopp',0,0,'none',90,'Stå stille i to sekunder etter hver landing. Kneet skal ikke falle inn.'],
+   ['hb_split','acc','per bein','bulgarian',4,2,'block',90,'Hold hele foten i gulvet.'],
+   ['hb_incl','acc','','inclinedb',6,1,'block',90,'Senk rolig, press raskt.'],
+   ['hb_glute','acc','','l_barbell_hip_thrust',20,5,'block',90,'Stopp et øyeblikk på toppen uten å svaie i ryggen.'],
+   ['hb_row1','acc','per arm','dbrow',8,2,'block',90,'Hold ryggen rett og dra albuen mot hofta.'],
+   ['hb_rot','rot','per side','l_pallof_press',5,2.5,'block',60,'Kroppen skal ikke rotere.'], HB_CUFF]
+];
+const hbPos = i => { const w = Math.min(HB_WEEKS - 1, Math.floor(i / 3)); return {w, di: i % 3, b: Math.floor(w / 4), dl: w % 4 === 3}; };
+const hbNoKg = L => { const r = libRow(L); return !!(LIFTS[L] && LIFTS[L].bw || r && (['Strikk', 'Medisinball'].includes(r[2]) || r[3] === 'Plyometri')); };
+const hbMin = L => LIFTS[L] && LIFTS[L].bar ? BAR() : LIFTS[L] && LIFTS[L].db ? 1 : 2.5;
+const hbUp = (L, w, step) => LIFTS[L] && LIFTS[L].db ? Math.max(dbStep(w, 1), rDB(w + step)) : Math.round((w + Math.max(2.5, step)) * 100) / 100;
+const hbDown = (L, w) => Math.max(hbMin(L), LIFTS[L] && LIFTS[L].db ? Math.min(dbStep(w, -1), rDB(w * .9)) : Math.floor(w * .9 / 2.5 + 1e-6) * 2.5);
+const hbLight = (L, w) => Math.min(w, Math.max(hbMin(L), rW(L, w * .8)));
+function buildHb(p, a){
+  const pos = hbPos(a.idx);
+  a.hb = a.hb || {}; a.hb0 = a.hb0 || {};
+  const ex = HB_DAYS[pos.di].map(([cat, sch, side, def, kg, , , rest, cue], ri) => {
+    const slot = pos.di + '.' + ri, L = (a.swaps && a.swaps[slot]) || def, nw = hbNoKg(L), st = a.hb[slot + ':' + L];
+    const [n, t] = HB_SCH[sch][pos.w], fast = HB_FAST.includes(sch), sec = HB_TIME.includes(sch), free = fast || sec || sch === 'nord';
+    // Første gang: startvekta fra programsiden, ellers et forsiktig anslag. Aldri vekta en annen person har løftet på samme telefon.
+    const w0 = nw ? 0 : st ? st.w : Math.max(hbMin(L), a.hb0[L] || (L === def ? kg : 0));
+    const w = nw ? 0 : pos.dl ? hbLight(L, st && st.last || w0) : w0;
+    const hint = [
+      !ri && !pos.w ? 'Varm opp i 10 minutter først. Ha med en voksen som kan løftene.' : '',
+      !ri && pos.dl ? 'Lett uke: to sett og god margin. Du skal gå fra økta og føle deg frisk.' : '',
+      !nw && !st ? 'Første gang: juster med − og + til du kunne tatt omtrent ' + (pos.dl ? 5 : 4) + ' reps til.' : '',
+      st && st.miss && !pos.dl ? 'Samme vekt som sist. Ta alle repsene med god teknikk, så går den opp igjen.' : '', cue].filter(Boolean).join(' ');
+    return Object.assign({key: 'hb.' + slot, lift: L, slot: L, hbSlot: slot, cat, rest, wu: ri > 1 ? 'short' : null, adj: !nw || undefined, hint,
+      tag: [side && side[0].toUpperCase() + side.slice(1), fast ? 'Eksplosivt' : free ? '' : HB_RIR[pos.w] + ' reps i reserve'].filter(Boolean).join(' · '),
+      sets: mk(n, t, w)}, nw ? {nw: 1} : {}, sec ? {sec: 1} : {});
+  });
+  return {programId: p.id, day: HB_DAYN[pos.di], ex, started: Date.now(),
+    sub: 'Uke ' + (pos.w + 1) + ' av ' + HB_WEEKS + ' · ' + (pos.dl ? 'lett uke' : HB_BLOCK[pos.b].toLowerCase())};
+}
+function progressHb(p, a, s){
+  const pos = hbPos(a.idx), notes = [];
+  a.hb = a.hb || {};
+  // Neste gang økta kommer i en vanlig uke
+  const nw = pos.w + 1 + (hbPos(a.idx + 3).dl ? 1 : 0), last = nw >= HB_WEEKS;
+  s.ex.forEach(e => {
+    if (!e.hbSlot || e.nw) return;
+    const done = e.sets.filter(x => x.d != null); if (!done.length) return;
+    const [di, ri] = e.hbSlot.split('.').map(Number), [, , , , , step, inc] = HB_DAYS[di][ri], L = e.lift, name = liftName(L);
+    const k = e.hbSlot + ':' + L, w = done[done.length - 1].w;
+    // Lett uke flytter ikke vekta. Er øvelsen ny, huskes vekta du fant.
+    if (pos.dl) { if (!a.hb[k]) a.hb[k] = {w: rW(L, w / .8), miss: 0}; return; }
+    const st = a.hb[k] || (a.hb[k] = {w, miss: 0}), hit = done.length === e.sets.length && done.every(x => x.d >= x.t);
+    if (!hit) {
+      st.miss = (st.miss || 0) + 1; st.w = st.last = w;
+      if (st.miss >= 2) { st.w = Math.min(w, hbDown(L, w)); st.miss = 0; notes.push({name, text: 'To bom på rad: ' + fmt(w) + ' → ' + fmt(st.w) + ' kg', kind: 'down'}); }
+      else notes.push({name, text: 'Samme vekt neste gang, ' + fmt(w) + ' kg', kind: 'same'});
+      return;
+    }
+    st.miss = 0; st.last = w;
+    const up = !last && HB_INC[inc].includes(nw + 1);
+    st.w = up ? hbUp(L, w, step) : w;
+    notes.push({name, text: up ? fmt(w) + ' → ' + fmt(st.w) + ' kg' + (nw > pos.w + 1 ? ' etter den lette uka' : ' neste gang') : inc === 'none' || last ? 'Samme vekt, ' + fmt(w) + ' kg' : 'Samme vekt, ' + fmt(w) + ' kg. Vekta går opp i uke ' + HB_INC[inc].find(x => x > nw) + '.', kind: up ? 'up' : 'same'});
+  });
+  if (a.idx + 1 < (p.total || 0) && pos.di === 2) {
+    const nx = hbPos(a.idx + 1);
+    if (nx.dl) notes.push({name: 'Neste uke', text: 'Lett uke: to sett og omtrent 80 % av vekta', kind: 'same'});
+    else if (nx.b > pos.b) notes.push({name: 'Neste uke', text: 'Ny blokk: ' + HB_BLOCK[nx.b].toLowerCase(), kind: 'up'});
+  }
+  if (!notes.length && s.ex.some(e => e.sets.some(x => x.d != null))) notes.push({name: s.day, text: pos.dl ? 'Lett uke, vektene står' : 'Planen følger uka', kind: 'same'});
+  return notes;
+}
+function hbProg(){
+  const inputs = {};
+  HB_DAYS.flat().forEach(r => { if (r[4] && !LIFTS[r[3]].bw) inputs[r[3]] = 0; });
+  const line = r => { const u = HB_TIME.includes(r[1]) ? ' sek' : '', f = HB_SCH[r[1]], q = x => x[0] + ' × ' + x[1]; return [LIFTS[r[3]].n, q(f[0]) + ' → ' + q(f[14]) + u + (r[2] ? ' ' + r[2] : '')]; };
+  return {id: 'hb16', name: 'Håndball styrke 16 uker', origin: 'Eget program for ungdom', level: 'Nybegynner', perWeek: '3', prog: 'hb', total: HB_WEEKS * 3,
+    summary: 'Styrke for unge håndballspillere, laget for perioden utenom sesongen. Tre helkroppsøkter i uka med hopp eller kast først, så styrke for bein, press og trekk, og til slutt kjerne og kasteskulder. Hver fjerde uke er lett. Vil du bare trene 12 uker, stopper du etter uke 12.',
+    rule: 'Vekta går bare opp når alle reps sitter. Knebøy og markløft kan øke 2,5 kg hver vanlige uke, benkpress og skulderpress omtrent annenhver uke. Støtteøvelsene går fra 8 til 12 reps først, og vekta øker i uke 5, 9 og 13. Mangler du reps, står vekta. Skjer det to ganger på rad, går den ned omtrent 10 %. Lette uker har to sett og omtrent 80 % av vekta. Hopp, kast, planker og Nordic hamstring øker i kvalitet, tid eller reps, ikke i kilo.',
+    days: HB_DAYN.map((n, di) => ({name: n, lines: HB_DAYS[di].map(line)})), inputs, inputLabel: 'Startvekt'};
+}
+function vHbStart(p){
+  const a = S.active && S.active.programId === p.id ? S.active : null;
+  const cur = L => { if (!a) return null; const k = Object.keys(a.hb || {}).find(x => x.endsWith(':' + L)); return k ? a.hb[k].w : (a.hb0 || {})[L] || null; };
+  return `<h2 class="sec">Startvekter</h2><div class="box" style="gap:0">${Object.keys(p.inputs).map((l, i) => { const v = cur(l);
+      return `<div class="field"><label for="in-${i}">${esc(liftName(l))}${LIFTS[l].db ? ' <span class="muted">per manual</span>' : ''}</label>
+        <span class="inp"><input id="in-${i}" data-key="${l}" type="text" inputmode="decimal" placeholder="–" value="${v ? fmt(v) : ''}">kg</span></div>`; }).join('')}</div>
+    <p class="muted small">Du kan la feltene stå tomme. Da starter appen lett, og du justerer med − og + i første økt. Riktig startvekt er en du kunne tatt omtrent 4 reps til med. Ingen makstest.</p>`;
+}
+const hbSlots = () => HB_DAYS.flatMap((d, di) => d.map((r, ri) => di + '.' + ri));
+const hbSwapRows = (p, a) => `<h2 class="sec">Øvelser i programmet</h2>${HB_DAYS.map((rows, di) => `<div class="box" style="gap:0"><span class="lbl">${HB_DAYN[di]}</span>${rows.map(([cat, , , def], ri) => {
+    const slot = di + '.' + ri, cur = (a.swaps && a.swaps[slot]) || def, opts = HB_CAT[cat].ex.includes(cur) ? HB_CAT[cat].ex : HB_CAT[cat].ex.concat(cur);
+    return opts.length < 2 ? '' : `<div class="field"><label for="rpsw-${slot}">${HB_CAT[cat].n}</label>
+      <select id="rpsw-${slot}" data-rpswap="${slot}" data-def="${def}">${opts.map(l => `<option value="${l}"${l === cur ? ' selected' : ''}>${esc(liftName(l))}</option>`).join('')}</select></div>`; }).join('')}</div>`).join('')}
+  <p class="muted small">Byttet gjelder plassen ut programmet. Første gang i en ny øvelse finner du vekta i økta.</p>`;
 
 /* ---------- Hybrid Hypertrophy 12 uker (Jonas sitt program) ----------
    Muskelvekst, styrke og CrossFit-kapasitet. Tre økter i uka med tre styrkeøvelser à 4 sett (36 sett i uka)
@@ -3690,7 +3847,7 @@ function refValue(p, a, L){
 const refLabel = p => ({linear:'Arbeidsvekt', gzclp:'T1-vekt', '531':'Treningsmaks', jugg:'Arbeidsmaks'})[p.prog] || '1RM';
 const ratio = L => LIFTS[L].r || 1;
 const estFor = (p, a, from, to) => r25(refValue(p, a, from) / ratio(from) * ratio(to));
-const slotsOf = p => ['user','hybrid'].includes(p.prog) ? [] : p.prog === 'rp' ? rpSlots(p) : p.prog === 'bro' ? broSlots() :[...new Set(p.days.flatMap(d => d.ex ? d.ex.map(e => e.lift) : [d.lift]))].filter(s => s && ALTS(s).length);
+const slotsOf = p => ['user','hybrid'].includes(p.prog) ? [] : p.prog === 'rp' ? rpSlots(p) : p.prog === 'bro' ? broSlots() : p.prog === 'hb' ? hbSlots() : [...new Set(p.days.flatMap(d => d.ex ? d.ex.map(e => e.lift) : [d.lift]))].filter(s => s && ALTS(s).length);
 
 // Vektene i B når B tar plassen til A i programmet: W er vekta B skal regnes fra (samme slags tall som refValue)
 function planInit(p, a, A, B, W){
@@ -3741,6 +3898,7 @@ function libResHTML(q, slot){
 function swapRows(p, a){
   if (p.prog === 'rp') return rpSwapRows(p, a);
   if (p.prog === 'bro') return broSwapRows(p, a);
+  if (p.prog === 'hb') return hbSwapRows(p, a);
   const slots = slotsOf(p);
   if (!slots.length) return '';
   return `<h2 class="sec">Løft i programmet</h2><div class="box" style="gap:0">${slots.map(slot => {
@@ -4122,6 +4280,7 @@ const PROGRAMS = [
      rule: 'Knebøy og benk på dag 1 går med 5 reps i Basis og Metabolitt og 3 reps i Resensitivisering. Vekta regnes fra 10RM, så den passer med repsene og reps i reserve.'}),
   broProg(),
   hybridProg(),
+  hbProg(),
   hhProg()
 ];
 
@@ -4132,6 +4291,9 @@ const PROGRAMS = [
    Alle kilder er slått opp i PubMed 2026-10-18. Ingen av de navngitte programmene er testet i
    kontrollerte studier, så vurderingene bygger på prinsippene programmene bruker. */
 const REFS = {
+  lloyd:    {a:'Lloyd mfl. 2014', j:'Br J Sports Med', doi:'10.1136/bjsports-2013-092952', t:'Internasjonal konsensus om styrketrening for barn og ungdom'},
+  olsen:    {a:'Olsen mfl. 2005', j:'BMJ', doi:'10.1136/bmj.38330.632801.8F', t:'Strukturert oppvarming ga færre kne- og ankelskader i norsk ungdomshåndball'},
+  andersson:{a:'Andersson mfl. 2017', j:'Br J Sports Med', doi:'10.1136/bjsports-2016-096226', t:'Skulderøvelser i oppvarmingen ga færre skulderplager hos elitespillere i håndball'},
   currier:  {a:'Currier mfl. 2023', j:'Br J Sports Med', doi:'10.1136/bjsports-2023-106807', t:'Tung last, flere sett og tre økter i uka rangerte høyest for styrke'},
   lopez:    {a:'Lopez mfl. 2021', j:'Med Sci Sports Exerc', doi:'10.1249/MSS.0000000000002585', t:'Høy og moderat last gir mer styrke enn lett last'},
   pelland:  {a:'Pelland mfl. 2026', j:'Sports Med', doi:'10.1007/s40279-025-02344-w', t:'Mer volum og frekvens gir mer styrke, men gevinsten flater ut'},
@@ -4467,6 +4629,26 @@ const GUIDE = {
     metcon:'AMRAP-en ligger i hver økt som dagens metcon, med klokke og resultatfelt. Økt 1, 2 og 3 har hver sin AMRAP hele programmet, så forrige resultat vises hver gang.',
     metconRefs:['eddens','schumann'],
     watch:'Blir det tunge løftet tyngre enn RPE 8, ta av vekt samme dag. Skaler volumet hvis skuldre eller albuer protesterer.'
+  },
+  hb16: {
+    focus:'Grunnstyrke i hele kroppen, spenst og kastekraft, og styrke rundt kne, lyske og kasteskulder.',
+    fits:'Håndballspillere fra omtrent 14 år som er ferdige med sesongen, kan møte tre ganger i uka og har en voksen som kan løftene til stede.',
+    notFor:'Deg som er midt i sesongen. Da er tre økter for mye oppå håndball og kamper, og to korte økter i uka holder. Har du en skade, snakk med fysioterapeut eller lege først.',
+    how:'Fire blokker på fire uker. Hovedløftene går fra 2 × 10 med lett vekt til 4 × 5 med tyngre vekt. Støtteøvelsene går fra 8 til 12 reps i hver blokk før vekta øker. Hopp og kast kommer først, mens beina er friske. Siste uke i hver blokk er lett.',
+    science:[
+      ['Fagmiljøer innen idrettsmedisin og styrketrening støtter styrketrening for ungdom når den er tilpasset og har kvalifisert oppfølging.','H',['lloyd']],
+      ['Strukturert oppvarming med balanse, styrke og landingsteknikk ga omtrent halvparten så mange spillere med kne- og ankelskader i norsk ungdomshåndball. Den erstattes ikke av dette programmet.','B',['olsen']],
+      ['Øvelser for kasteskulderen tre ganger i uka ga færre skulderplager. Studien er på elitespillere, og brukte flere øvelser enn her.','B',['andersson']],
+      ['Du trenger ikke trene til failure. Programmet holder minst 2 reps i reserve.','A',['grgic','moran']],
+      ['Selve programmet er ikke testet i studier.','H',[]]
+    ],
+    expect:[
+      ['Folk responderer svært ulikt på samme trening. I vekstspurten kan både styrke og koordinasjon svinge fra uke til uke.','B',['hubal']],
+      ['Vektene framover i planen er et tak. Det er helt normalt å stå på samme vekt i flere uker.','H',[]]
+    ],
+    metcon:'Regn med håndball, gym og løping når du legger opp uka. Ha minst én hel fridag, og unngå hard kondisjon rett før økta.',
+    metconRefs:[],
+    watch:'Stølhet er greit, smerte er det ikke. Vondt i kne, hæl, rygg eller skulder er vanlig i vekstspurten: ta ned belastningen, og kontakt fysioterapeut eller lege hvis det ikke gir seg. Ingen makstester. Spis nok og sov 8–10 timer.'
   },
   hh12: {
     focus:'Muskelvekst, særlig i brystet, sammen med styrke og CrossFit-kapasitet. Tre styrkeøvelser og en metcon i hver økt.',
@@ -5125,6 +5307,7 @@ function buildSessionRaw(p, a){
   if (p.prog === 'burghq') return buildBurgHq(p, a);
   if (p.prog === 'rp') return buildRp(p, a);
   if (p.prog === 'bro') return buildBro(p, a);
+  if (p.prog === 'hb') return buildHb(p, a);
   if (p.prog === 'hh') return buildHh(p, a);
   if (p.prog === 'hybrid') return buildHybrid(p, a);
   if (p.prog === 'mmc') return withPw(buildMmc(p, a));
@@ -5160,7 +5343,7 @@ function buildSessionRaw(p, a){
 
 // Fallback for programplasser uten en egen byttemotor. Den samme innbytteren legges inn hver gang
 // plassen kommer tilbake. Originalens progresjon står, mens innbytteren husker sist brukte vekt.
-const persistentSwapKey = e => e.planSwapKey || e.hySlot || e.rpSlot || e.broSlot || e.key || e.slot;
+const persistentSwapKey = e => e.planSwapKey || e.hySlot || e.rpSlot || e.broSlot || e.hbSlot || e.key || e.slot;
 function applyPersistentSwaps(s,a){
   const swaps=a&&a.planSwaps;if(!s||!swaps||!s.ex)return s;
   s.ex=s.ex.map(e=>{
@@ -5189,6 +5372,7 @@ function progress(p, a, s){
   if (p.prog === 'burghq') return progressBurgHq(p, a, s);
   if (p.prog === 'rp') return progressRp(p, a, s);
   if (p.prog === 'bro') return progressBro(p, a, s);
+  if (p.prog === 'hb') return progressHb(p, a, s);
   if (p.prog === 'hh') return progressHh(p, a, s);
   if (p.prog === 'hybrid') return progressHybrid(p, a, s);
   if (['mmc','emc','cir','cbe'].includes(p.prog)) return progressMmc(p, a, s);
@@ -5254,7 +5438,7 @@ function finish(){
     wod: s.wod ? {id:s.wod.id, navn:s.wod.navn, tekst:s.wod.tekst, resultat:(s.wod.resultat||'').trim()} : undefined,
     pete: s.pete ? peteDone(s.pete) : undefined, idx: g ? undefined : S.active.idx,
     cond: s.cond ? {title:s.cond.title, lines:s.cond.lines, res:s.cond.res || {}} : undefined,
-    ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
+    ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.nw ? {nw:1} : {}, e.sec ? {sec:1} : {}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
   if (g) { S.draft = S.parked || null; delete S.parked; }   // din egen økt kommer tilbake slik du forlot den
   else { keepOneUndo(); idxNext(S.active); S.draft = null; }
   ui.summary = {day:s.day, notes, vol, prs, at: Date.now(), min: Math.max(1, Math.round((Date.now() - (s.go || s.started)) / 6e4)),
@@ -5449,7 +5633,8 @@ function exPlanSlot(s, e){
   const a = S.active, p = a && prog(a.programId);
   if (!p || s.guest || e.added) return null;
   const o = e.subOf ? (s.rmEx || []).find(x => x.swapId === e.subOf) : e; if (!o) return null;
-  if (p.prog === 'rp' || p.prog === 'bro') {
+  if (p.prog === 'rp' || p.prog === 'bro' || p.prog === 'hb') {
+    if (p.prog === 'hb' && o.hbSlot) { const [di, ri] = o.hbSlot.split('.').map(Number); return {slot: o.hbSlot, def: HB_DAYS[di][ri][3], o, why: 'Gjelder i dag og i resten av programmet.'}; }
     if (p.prog === 'rp' && o.rpSlot) { const [mi, di, ri] = o.rpSlot.split('.').map(Number); return {slot: o.rpSlot, def: RP_DAYS[p.id][mi][di][ri][2], o, why: 'Gjelder i dag og ut mesosyklusen.'}; }
     if (p.prog === 'bro' && o.broSlot) { const [di, ri] = o.broSlot.split('.').map(Number); return {slot: o.broSlot, def: BRO_DAYS[di][ri][4], o, why: 'Gjelder i dag og i resten av programmet.'}; }
     return null;
@@ -5829,7 +6014,7 @@ function vLogEdit(){
       <span class="inp"><input id="leDate" type="date" value="${ymd(h.date)}" max="${ymd(Date.now())}"></span></div></div>
     ${h.ex.map((e, ei) => e.rm ? '' : `<section class="box le-ex">
       <h2>${esc(liftName(e.lift))}${e.tag ? ` <span class="tag" style="display:inline">${esc(e.tag)}</span>` : ''}</h2>
-      <div class="le-head" aria-hidden="true"><span>Sett</span><span>kg</span><span>Reps</span></div>
+      <div class="le-head" aria-hidden="true"><span>Sett</span><span>kg</span><span>${e.sec ? 'Sek' : 'Reps'}</span></div>
       ${e.sets.map((x, si) => `<div class="le-row"><span>${si + 1}</span>
         <input data-le="${ei}:${si}:w" type="text" inputmode="decimal" value="${fmt(x.w)}" aria-label="${esc(liftName(e.lift))}, sett ${si + 1}: kg">
         <input data-le="${ei}:${si}:d" type="text" inputmode="numeric" value="${x.d == null ? '' : x.d}" placeholder="–" aria-label="${esc(liftName(e.lift))}, sett ${si + 1}: reps (tomt = ikke tatt)">
@@ -5867,6 +6052,12 @@ function newInstance(p){
   const a = {programId:p.id, startedAt:Date.now(), idx:0, lifts:{}, tm:{}};
   // Brosesh: ingen felt. Vektene finner du i økta, og appen husker dem.
   if (p.prog === 'bro') { Object.assign(a, {bro:{}, sets:{}, lett:{}, blk:0}); return a; }
+  // Håndball: startvektene er valgfrie. Tomme felt finner du i økta.
+  if (p.prog === 'hb') {
+    Object.assign(a, {hb:{}, hb0:{}});
+    Object.keys(p.inputs).forEach((k, i) => { const v = parseFloat(String(($('#in-' + i) || {}).value || '').replace(',', '.')); if (v > 0) a.hb0[k] = v; });
+    return a;
+  }
   // Hybridprogram: valgene i programbyggeren bestemmer ukeplan, varighet og fokus. Startvekter er valgfrie.
   if (p.prog === 'hybrid') {
     const f = hyCfg(p), cfg = {days:+f.days,weeks:+f.weeks,focus:f.focus}, old=S.active&&S.active.programId===p.id?S.active:null, inp=hyInputs(p,cfg,old);
@@ -5927,7 +6118,7 @@ function mmcSecInputs(p){
 function activate(id){
   const p = prog(id);
   // Tomme felt fylles ikke med standardtall: da ville noen andres maksløft blitt dine startvekter
-  const empty = ['athx','rp','bro','hh','hybrid'].includes(p.prog) ? [] :[...document.querySelectorAll('input[data-key]')].filter(inp => !(parseFloat(String(inp.value).replace(',', '.')) > 0) && !(inp.dataset.bw && !(parseFloat(String(inp.value).replace(',', '.')) < 0)));
+  const empty = ['athx','rp','bro','hb','hh','hybrid'].includes(p.prog) ? [] :[...document.querySelectorAll('input[data-key]')].filter(inp => !(parseFloat(String(inp.value).replace(',', '.')) > 0) && !(inp.dataset.bw && !(parseFloat(String(inp.value).replace(',', '.')) < 0)));
   if (empty.length) { fieldErr(empty[0], p.orm ? 'Velg hvor du starter, eller skriv inn startvektene' : 'Skriv inn 1RM eller et sett du klarte for alle løftene'); return; }
   const a = newInstance(p);
   if (!a) return;
@@ -6238,6 +6429,7 @@ const PLAN_NOTE = {
   sp12:'Planen viser vektene hvis toppsett og backoff går på RPE 7 og clean er rask og ren. Da øker vekten 2,5 kg fra uke til uke. Ved RPE 7,5–9 står vekten stille. Når en ny fase starter, regnes vektene ut fra estimert 1RM.',
   hh:'Vektene er prosent av 10RM-en din. Tar du av vekt i en økt, går 10RM ned fra neste gang. Etter uke 4 og 8 regnes 10RM ut fra settene dine, så vektene der er et anslag. Hang power clean viser vekta hvis alle løftene er raske og rene, så den er et tak.',
   hybrid:'Planen viser dobbel progresjon: repetisjonene bygges først, deretter vekta. RPE/RIR og det du faktisk logger avgjør neste mål. Lette uker flytter ikke arbeidsvektene.',
+  hb:'Planen viser vektene hvis du klarer alle reps hver gang, så tallene framover er et tak. Bommer du, står vekta. Tomme startvekter finner du i første økt.',
   rp:'Vektene er prosent av 10RM-en din, 5 %, 7,5 % og 10 % over uke 1. Settene i planen er de fra arket. Vurderingen etter hver øvelse legger til eller trekker fra sett. Når en ny mesosyklus starter, regnes 10RM ut fra settene dine, så vektene der er et anslag.',
   burg:'Vektene er prosent av 1RM og endres ikke underveis. Uke 12, dag 4 er max out, og beste snatch og clean & jerk blir ny 1RM.',
   burghq:'Planen gjengir de 35 publiserte Burgener HQ-ukene i kronologisk rekkefølge. Prosentene regnes fra 1RM-ene du oppgir og endres ikke automatisk. Kilden har ingen uke 10 i blokk 2.',
@@ -6248,7 +6440,7 @@ const PLAN_NOTE = {
   user:'Planen viser vektene hvis du klarer alle reps hver gang. Med Bølge går treningsmaksen opp etter hver fjerde uke. Med Trinn går du til neste trinn med samme vekt hvis du bommer.',
   athx:'Vektene er prosent av arbeidsmaksen din i dag, og fartene følger anslaget ditt. Begge oppdateres etter hver økt, så tallene framover endrer seg. Henger du etter kalenderen, hopper planen til første økt i denne uka.'
 };
-const planPer = (p, a) => p.prog === 'athx' ? a.ax.per : p.prog === 'hybrid' ? a.cfg.days : ['531','jugg','cube','sp12','burg','mmc','emc','cir','cbe','rp','bro','hh'].includes(p.prog) ? p.days.length : (parseInt(p.perWeek) || 3);
+const planPer = (p, a) => p.prog === 'athx' ? a.ax.per : p.prog === 'hybrid' ? a.cfg.days : ['531','jugg','cube','sp12','burg','mmc','emc','cir','cbe','rp','bro','hb','hh'].includes(p.prog) ? p.days.length : (parseInt(p.perWeek) || 3);
 function simulate(p, a0, n){
   const a = JSON.parse(JSON.stringify(a0)), out = [], tot = totalOf(p, a0);
   while (out.length < n && !(tot && a.idx >= tot)) {
@@ -6262,6 +6454,8 @@ function simulate(p, a0, n){
   return out;
 }
 // Sett med lik vekt og reps slås sammen: «5×5 · 80 kg». Fullførte sett viser repsene du faktisk tok hvis de avvek.
+// Øvelser på tid (e.sec) har sekunder i stedet for reps, og øvelser uten vekt (e.nw) viser ikke kilo
+const unitOf = (e, n) => e && e.sec ? 'sek' : n === 1 ? 'rep' : 'reps';
 function setsLine(e, done){
   // RP: reps er ikke et mål, så linjen viser antall sett og vekt, eller repsene du tok
   if (e.rpFree) {
@@ -6275,8 +6469,8 @@ function setsLine(e, done){
   e.sets.forEach(x => { const l = g[g.length-1];
     if (l && l.w === x.w && l.t === x.t && l.c === x.c && !!l.am === !!x.am) { l.n++; l.d.push(x.d); } else g.push({w:x.w, t:x.t, c:x.c, am:x.am, n:1, d:[x.d]}); });
   return g.map(x => done && x.d.some(d => d !== x.t)
-    ? x.d.map(d => d == null ? '–' : d).join(', ') + ' × ' + fmt(x.w) + ' kg'
-    : x.n + '×' + (x.c ? '(' + x.c + ')' : x.t) + (x.am ? '+' : '') + ' · ' + fmt(x.w) + ' kg').join(' + ');
+    ? x.d.map(d => d == null ? '–' : d).join(', ') + (e.sec ? ' sek' : '') + (e.nw && !x.w ? '' : ' × ' + fmt(x.w) + ' kg')
+    : x.n + '×' + (x.c ? '(' + x.c + ')' : x.t) + (x.am ? '+' : '') + (e.sec ? ' sek' : '') + (e.nw && !x.w ? '' : ' · ' + fmt(x.w) + ' kg')).join(' + ');
 }
 function vPlan(){
   const P = ui.plan, p = prog(P.id), a = P.active ? S.active : P.inst;
@@ -6304,7 +6498,7 @@ function planWeeks(P, p, a, short){
   const weeks = [];
   rows.forEach(r => { const w = Math.floor(r.k / per); (weeks[w] = weeks[w] || []).push(r); });
   // Uka står i overskriften, så «Uke 9 av 12» trengs ikke på hver økt
-  const subOf = (r, w) => ax ? r.sub.replace(/^Uke \d+ av \d+ · /, '') : ['burg','mmc','emc','cir','cbe','rp','bro','hh','hybrid'].includes(p.prog) ? r.sub.replace(/^Uke \d+ av \d+( · )?/, '') : r.sub !== 'Uke ' + (w + 1) ? r.sub : '';
+  const subOf = (r, w) => ax ? r.sub.replace(/^Uke \d+ av \d+ · /, '') : ['burg','mmc','emc','cir','cbe','rp','bro','hb','hh','hybrid'].includes(p.prog) ? r.sub.replace(/^Uke \d+ av \d+( · )?/, '') : r.sub !== 'Uke ' + (w + 1) ? r.sub : '';
   const from = short ? Math.floor(Math.min(a.idx, N - 1) / per) : 0, to = short ? from + 2 : weeks.length;
   const inProgress = P.active && ownDraft() && ownDraft().ex.some(e => e.sets.some(x => x.d != null) || (e.wuDone || []).length);
   // «Dag 1 · Bryst, rygg og eksplosivitet»: dagen som liten etikett over navnet, så navnet får plass på én linje
@@ -6312,7 +6506,7 @@ function planWeeks(P, p, a, short){
   // Lukket: navn og tyngste vekt på hver sin side. Åpen: notatet under navnet og alle settene (CSS bytter).
   const exRow = (e, done) => { const t = Math.max(...e.sets.map(x => x.w));
     return `<span class="ps-ln"><span>${esc(liftName(e.lift))}${e.tag ? `<span class="ps-tag">${esc(e.tag)}</span>` : ''}</span>
-      <span class="ps-w"><span class="ps-short">${t > 0 ? fmt(t) + ' kg' : ''}</span><span class="ps-full">${setsLine(e, done)}</span></span></span>`; };
+      <span class="ps-w"><span class="ps-short">${t > 0 ? fmt(t) + ' kg' : e.nw ? setsLine(e, done) : ''}</span><span class="ps-full">${setsLine(e, done)}</span></span></span>`; };
   const mcFirst = r => r.wod ? r.wod.tekst.split('\n')[0].replace(/:$/, '') + (r.done && r.wod.resultat ? ' · ' + r.wod.resultat : '') : r.mcPlan ? r.mcPlan.split('\n')[0] : '';
   const more = P.active && weeks.length > 2 ? `<button class="btn ghost" data-a="planall">${short ? 'Vis alle ' + weeks.length + ' uker' : 'Vis bare denne og neste uke'}</button>` : '';
   return `${ax ? axScore(a) : ''}
@@ -7164,7 +7358,7 @@ function vToday(){
     if (!opened && cur > -1 && ei !== cur && !allDone(e) && !(e.grp && s.ex[cur].grp === e.grp && grpOf(s, e).length > 1)) {
       const rm1 = !touched(e) && !g;
       h += `${rm1 ? '<div class="ex-line-wrap">' : ''}<button class="ex-row ex-line" data-a="exopen:${k}" aria-label="${ei === cur + 1 ? 'Neste' : 'Senere'}: ${liftName(e.lift)}, ${setsLine(e)}. Trykk for å åpne">
-        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}${grpLabel(s, e) ? ' · ' + grpLabel(s, e) : ''}</small><b>${liftName(e.lift)}</b><span>${fmt(top)} kg</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${rm1
+        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}${grpLabel(s, e) ? ' · ' + grpLabel(s, e) : ''}</small><b>${liftName(e.lift)}</b><span>${e.nw ? setsLine(e) : fmt(top) + ' kg'}</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${rm1
         ? `<button class="link ex-line-rm" data-a="exrm:${ei}" aria-label="Fjern ${esc(liftName(e.lift).toLowerCase())} fra dagens økt">Fjern</button></div>` : ''}`;
       return;
     }
@@ -7186,17 +7380,17 @@ function vToday(){
     const canNext = now && (warm || nextSi > -1);
     const ld = now && !/Sist:/.test(e.hint || '') ? lastDone(e.lift) : null;
     const head = now ? `<p class="today-stage">${warm ? 'Oppvarming ' + (wuNext + 1) + ' av ' + wu.length : nx ? 'Sett ' + (nextSi + 1) + ' av ' + e.sets.length : 'Alle sett er gjort'}</p>
-      <div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small>${canNext ? `<span class="today-x" aria-hidden="true">×</span><b class="today-xr" aria-label="${bigR} reps">${bigR}</b>` : ''}</div>${plates}${ld ? `<p class="today-last"><span>Sist</span> ${setsLine(ld.e, true)}</p>` : ''}`
-      : `<div class="kg">${fmt(bigW)}<small>kg</small></div>${plates}`;
+      ${e.nw ? `<div class="today-weight">${canNext ? `<b id="kgN">${bigR}</b><small>${unitOf(e, bigR)}</small>` : ''}</div>` : `<div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small>${canNext ? `<span class="today-x" aria-hidden="true">×</span><b class="today-xr" aria-label="${bigR} reps">${bigR}</b>` : ''}</div>`}${plates}${ld ? `<p class="today-last"><span>Sist</span> ${setsLine(ld.e, true)}</p>` : ''}`
+      : e.nw ? '' : `<div class="kg">${fmt(bigW)}<small>kg</small></div>${plates}`;
     // Målet står som tekst bare når det ikke er tallet i feltet: AMRAP, RP, komplekser og når du har endret repsene
     const goal = !canNext || warm ? '' : nx.sub === 'drop' ? 'Dropp: rett ned til ' + fmt(nx.w) + ' kg, så mange du klarer.' : nx.sub === 'myo' ? 'Minisett: ' + nx.t + ' reps, så 20 sekunder pause.'
       : e.st === 'myo' && !e.sets[0].d ? 'Aktiveringssett: ' + nx.t + ' reps, nær failure.' : nx.am ? 'Så mange du klarer, minst ' + nx.t + '.' : e.rpFree ? (e.rir != null ? 'Til ' + e.rir + ' i reserve.' : '')
-      : nx.c ? 'Mål ' + nx.c + ' reps.' : bigR !== nx.t ? 'Målet er ' + nx.t + ' reps.' : '';
+      : nx.c ? 'Mål ' + nx.c + ' reps.' : bigR !== nx.t ? 'Målet er ' + nx.t + ' ' + unitOf(e, nx.t) + '.' : '';
     const log = goal ? `<p class="today-goal">${goal}</p>` : '';
     // Dokken: pauseklokka og «Registrer» står fast nederst i tommelsonen, på samme sted gjennom hele økta
     if (now) dock = `<div class="dock" id="dock">
       <section class="today-pause" id="todayRestControls" aria-label="Pause" data-idle="${warm ? 'Klar for oppvarming' : nx ? 'Klar for sett ' + (nextSi + 1) : '—'}"><div class="today-rest-face"><span id="todayRestLabel">Pause</span><b id="todayRestTime" role="timer">—</b></div><button class="dock-btn" data-a="restadd:-30" id="todayRestSub" aria-label="30 sekunder kortere pause">−30</button><button class="dock-btn" data-a="restadd:30" id="todayRestAdd" disabled aria-label="30 sekunder lengre pause">+30</button><button class="dock-btn" data-a="skip" id="todayRestSkip" disabled aria-label="Avslutt pause">Avslutt</button><span class="today-rest-rule" aria-hidden="true"><i></i></span></section>
-      ${canNext ? `<div class="dock-act">${warm ? '' : `<button class="step" data-a="rpp:${ei}:-1" aria-label="Én rep færre" ${bigR > 0 ? '' : 'disabled'}>−</button>`}<button class="btn today-log" data-a="next:${ei}" aria-label="Registrer ${bigR} reps på ${fmt(bigW)} kg${warm ? ', oppvarming' : ''}"><span>${warm ? 'Registrer oppvarming' : 'Registrer ' + bigR + (bigR === 1 ? ' rep' : ' reps')}</span><small>${esc(liftName(e.lift))} · ${fmt(bigW)} kg${warm ? ' × ' + bigR : ''}</small></button>${warm ? '' : `<button class="step" data-a="rpp:${ei}:1" aria-label="Én rep mer">+</button>`}</div>` : ''}
+      ${canNext ? `<div class="dock-act">${warm ? '' : `<button class="step" data-a="rpp:${ei}:-1" aria-label="${e.sec ? '5 sekunder kortere' : 'Én rep færre'}" ${bigR > 0 ? '' : 'disabled'}>−</button>`}<button class="btn today-log" data-a="next:${ei}" aria-label="Registrer ${bigR} ${unitOf(e, bigR)}${e.nw ? '' : ' på ' + fmt(bigW) + ' kg'}${warm ? ', oppvarming' : ''}"><span>${warm ? 'Registrer oppvarming' : 'Registrer ' + bigR + ' ' + unitOf(e, bigR)}</span><small>${esc(liftName(e.lift))}${e.nw ? '' : ' · ' + fmt(bigW) + ' kg'}${warm ? ' × ' + bigR : ''}</small></button>${warm ? '' : `<button class="step" data-a="rpp:${ei}:1" aria-label="${e.sec ? '5 sekunder lengre' : 'Én rep mer'}">+</button>`}</div>` : ''}
     </div>`;
     h += `<section class="ex today-ex ${now ? 'now' : ''}" id="exercise-${ei}">
       <div class="ex-head"><div class="today-ex-title"><h2>${liftTitle(e.lift)}</h2>${grpLabel(s, e) ? `<span class="tag grp">${grpLabel(s, e)}</span>` : ''}${e.tag ? `<span class="tag">${e.tag}</span>` : ''}${e.st && e.st !== 'normal' && ST[e.st] ? `<span class="tag">${ST[e.st].n}</span>` : ''}${now ? '' : `<p class="small muted">${setsLine(e)}</p>`}${e.tempo ? `<p class="small muted ex-tempo">Tempo: ${esc(e.tempo)}</p>` : ''}</div>${now && canUndoSet() ? `<div class="today-ex-actions"><button class="link today-undo" data-a="undoset">Angre</button></div>` : ''}</div>
@@ -7206,7 +7400,7 @@ function vToday(){
         // RP: ingen bom. Alle reps teller som gjort, bare 0 reps er rødt. Ikke tatt: «–», bortsett fra neste sett (forslaget).
         const st = x.d == null ? (si === nextSi ? 'next' : '') : (e.rpFree ? (x.d > 0 ? 'ok' : 'miss') : x.d >= x.t ? 'ok' : 'miss');
         const fr = x.d != null && ui.fresh === ei + ':' + si ? ' fresh' : '';
-        const lbl = (x.sub === 'drop' ? 'Dropp ' : x.sub === 'myo' ? 'Minisett ' : 'Sett ')+(si+1)+': '+(x.d == null ? (e.rpFree ? 'ikke gjort, til '+e.rir+' i reserve' : 'ikke gjort, mål '+(x.c || x.t)+' reps') : x.d+' reps')+(x.am ? ', så mange du klarer' : '');
+        const lbl = (x.sub === 'drop' ? 'Dropp ' : x.sub === 'myo' ? 'Minisett ' : 'Sett ')+(si+1)+': '+(x.d == null ? (e.rpFree ? 'ikke gjort, til '+e.rir+' i reserve' : 'ikke gjort, mål '+(x.c || x.t)+' '+unitOf(e, x.t)) : x.d+' '+unitOf(e, x.d))+(x.am ? ', så mange du klarer' : '');
         const face = e.rpFree && x.d == null ? (si === nextSi ? rpPend(e, si) : '–') : x.d == null && si === nextSi && e.pend != null ? e.pend : x.c && (x.d == null || x.d === x.t) ? x.c : x.d == null ? x.t : x.d;
         return `<div class="cw"><small class="set-number" aria-hidden="true">${x.sub === 'drop' ? 'D' : x.sub === 'myo' ? 'M' : si+1}</small><button class="chip ${st} ${x.am?'am':''}${x.sub?' sub':''}${fr}${si === fixSi ? ' fixing' : ''}" data-a="set:${ei}:${si}" aria-label="${lbl}"${x.d != null ? ` aria-expanded="${si === fixSi}"` : ''}>${face}${x.am ? '<sup>+</sup>' : ''}</button>${varies ? `<small>${fmt(x.w)}</small>` : ''}</div>`;
       }).join('')}</div></div>
@@ -7217,9 +7411,9 @@ function vToday(){
         <b>${e.sets[amIdx].d}</b>
         <button class="step" data-a="am:${ei}:${amIdx}:1" aria-label="Én rep mer">+</button></div>` : ''}
       ${fixSi > -1 ? `<div class="amrap fixrow"><span>Rett sett ${fixSi + 1} <button class="link" data-a="setclear:${ei}:${fixSi}">Ikke tatt</button></span>
-        <button class="step" data-a="fixrep:${ei}:${fixSi}:-1" aria-label="Én rep færre i sett ${fixSi + 1}">−</button>
+        <button class="step" data-a="fixrep:${ei}:${fixSi}:-1" aria-label="${e.sec ? '5 sekunder kortere' : 'Én rep færre'} i sett ${fixSi + 1}">−</button>
         <b>${e.sets[fixSi].d}</b>
-        <button class="step" data-a="fixrep:${ei}:${fixSi}:1" aria-label="Én rep mer i sett ${fixSi + 1}">+</button></div>`
+        <button class="step" data-a="fixrep:${ei}:${fixSi}:1" aria-label="${e.sec ? '5 sekunder lengre' : 'Én rep mer'} i sett ${fixSi + 1}">+</button></div>`
         : canNext && S.history.filter(x => !x.free && !x.skipped).length < 3 ? '<p class="chip-hint">Trykk på et ferdig sett for å rette det.</p>' : ''}
       ${e.sp ? spExtras(e, ei) : ''}
       ${e.rpAsk && allDone(e) ? rpRate(e, ei) : ''}
@@ -7397,7 +7591,7 @@ function vActiveCard(){
   const a = S.active, p = prog(a.programId); if (!p) return '';
   const tot = totalOf(p, a), over = tot && a.idx >= tot;
   const next = over ? null : (ownDraft() || buildSession(p, JSON.parse(JSON.stringify(a))));
-  const lifts = next ? [...new Map(next.ex.map(e => [e.lift, Math.max(...e.sets.map(x => x.w))])).entries()].slice(0, 3) : [];
+  const lifts = next ? [...new Map(next.ex.filter(e => !e.nw).map(e => [e.lift, Math.max(...e.sets.map(x => x.w))])).entries()].slice(0, 3) : [];
   return `<button class="act-card" data-a="open:${p.id}">
       <div class="act-top"><span class="tag">Aktivt program</span>${next ? `<span>${esc(next.sub)}</span>` : ''}</div>
       <h2>${p.name}</h2>
@@ -7417,6 +7611,7 @@ const PROG_WHAT = {
   mmc12:'Styrke, metcon og finisher i hver økt', emc12:'Styrke og EMOM-er med fire stasjoner',
   cir12:'Styrke og kretser med en ny øvelse hvert minutt', cbe12:'Tre av fire baseløft per uke i rotasjon, med kondisjon',
   bro:'Muskelvekst: tre helkroppsøkter, deload i uke 6 og 12',
+  hb16:'For unge håndballspillere: styrke, hopp og kast utenom sesongen',
   hybrid:'Velg treningsdager, 8–16 uker og muskelfokus',
   hh12:'Muskelvekst, styrke og metcon i hver økt, 36 styrkesett i uka',
   rp3:'Hypertrofi: helkropp tre dager, mesosykluser med deload', rpkb:'Tung knebøy og benk én dag, to RP-dager med volum', nf5:'Hypertrofi: fem dager delt på muskelgrupper, mesosykluser med deload'};
@@ -7502,8 +7697,8 @@ function vDetail(p){
       <div class="meta" style="margin-top:8px"><span class="pill">${p.level}</span><span class="pill">${p.perWeek} økter/uke</span></div></header>
     <p>${p.summary}</p>
     <details class="about"><summary>Slik øker vekten</summary><div class="about-in"><p class="small">${p.rule}</p></div></details>
-    ${p.prog === 'athx' ? axSetup(other, isActive) : `${p.prog === 'user' ? vUserStart(p) : p.prog === 'rp' ? vRpStart(p) : p.prog === 'bro' ? vBroStart() : p.prog === 'hh' ? vHhStart(p) : p.prog === 'hybrid' ? vHybridStart(p) : vStart(p)}${['mmc','emc','cir'].includes(p.prog) ? mmcSecInputs(p) : ''}
-    <p class="muted small">${p.prog === 'user' ? 'Forslaget er den tyngste vekta du brukte sist i øvelsen, ellers tom stang. Endre det som ikke stemmer.' : p.orm ? (startMode(p) !== 'bar' && p.ormNote) || 'Start lett. Teknikken skal sitte før vekten blir tung.' : p.prog === '531' ? 'Appen regner ut treningsmaks som 90 % av dette.' : p.prog === 'jugg' ? 'Appen regner ut arbeidsmaks som 90 % av dette.' : p.prog === 'sp12' ? 'Startvektene regnes ut fra dette. Etter hvert styrer RPE-en din vektene.' : p.prog === 'cube' ? 'Alle vekter regnes ut som prosent av dette.' : p.prog === 'burg' ? 'Alle vekter regnes ut som prosent av dette. Trekk og shrugs ligger over 100 %, det er meningen.' : p.prog === 'burghq' ? 'Prosentene regnes fra disse fire 1RM-ene. Andre øvelser starter på sist brukte vekt og kan justeres i økta.' : ['rp','bro','hh','hybrid'].includes(p.prog) ? '' :['mmc','emc','cir','cbe'].includes(p.prog) ? 'Treningsmaksen starter på 90 % av dette, og RPE-en din flytter den etter hver uke. Bruk dagsaktuelle maksløft.' : 'Start lett. Teknikken skal sitte før vekten blir tung.'}
+    ${p.prog === 'athx' ? axSetup(other, isActive) : `${p.prog === 'user' ? vUserStart(p) : p.prog === 'rp' ? vRpStart(p) : p.prog === 'bro' ? vBroStart() : p.prog === 'hb' ? vHbStart(p) : p.prog === 'hh' ? vHhStart(p) : p.prog === 'hybrid' ? vHybridStart(p) : vStart(p)}${['mmc','emc','cir'].includes(p.prog) ? mmcSecInputs(p) : ''}
+    <p class="muted small">${p.prog === 'user' ? 'Forslaget er den tyngste vekta du brukte sist i øvelsen, ellers tom stang. Endre det som ikke stemmer.' : p.orm ? (startMode(p) !== 'bar' && p.ormNote) || 'Start lett. Teknikken skal sitte før vekten blir tung.' : p.prog === '531' ? 'Appen regner ut treningsmaks som 90 % av dette.' : p.prog === 'jugg' ? 'Appen regner ut arbeidsmaks som 90 % av dette.' : p.prog === 'sp12' ? 'Startvektene regnes ut fra dette. Etter hvert styrer RPE-en din vektene.' : p.prog === 'cube' ? 'Alle vekter regnes ut som prosent av dette.' : p.prog === 'burg' ? 'Alle vekter regnes ut som prosent av dette. Trekk og shrugs ligger over 100 %, det er meningen.' : p.prog === 'burghq' ? 'Prosentene regnes fra disse fire 1RM-ene. Andre øvelser starter på sist brukte vekt og kan justeres i økta.' : ['rp','bro','hb','hh','hybrid'].includes(p.prog) ? '' :['mmc','emc','cir','cbe'].includes(p.prog) ? 'Treningsmaksen starter på 90 % av dette, og RPE-en din flytter den etter hver uke. Bruk dagsaktuelle maksløft.' : 'Start lett. Teknikken skal sitte før vekten blir tung.'}
       ${slotsOf(p).length ? ' Vil du bytte et løft, gjør du det under Program → Oppsett når programmet er aktivt.' : ''}</p>`}
     <button class="btn ghost" data-a="planprev:${p.id}">Se hele planen</button>
     ${vUserActs(p)}
@@ -7555,7 +7750,7 @@ function liftStats(l){
     out.push({date: h.date, day: h.day || '', prog: h.programId, sets, top, reps, e: bestE1(sets), vol: sets.reduce((n, x) => n + (x.w || 0) * x.d, 0)});
   });
   const bw = out.length > 0 && out.every(x => !x.top), cx = !!L.cx;
-  const kind = bw ? 'reps' : cx ? 'top' : 'e1';
+  const kind = bw ? 'reps' : cx ? 'top' : 'e1', sec = bw && S.history.some(h => h.ex && h.ex.some(e => e.lift === l && e.sec));
   out.forEach(x => { x.v = kind === 'reps' ? x.reps : kind === 'top' ? x.top : x.e || x.top; });
   // Rekord: første økt som slo alle før seg
   let best = 0; out.forEach(x => { x.pr = x.v > best + 0.01 && best > 0; best = Math.max(best, x.v); });
@@ -7564,12 +7759,12 @@ function liftStats(l){
     let b = null; out.forEach(x => x.sets.forEach(y => { if (y.d >= r && y.w > 0 && (!b || y.w > b.w)) b = {r, w: y.w, d: y.d, date: x.date}; }));
     return b;
   }).filter(Boolean).filter((b, i, a) => !a.some(c => c.r > b.r && c.w >= b.w));   // 112,5 × 5 er også rekorden for 1 og 3 reps, så den står bare én gang
-  return {l, kind, list: out, rm, best: out.reduce((a, x) => !a || x.v > a.v ? x : a, null), say: liftSay(out, kind)};
+  return {l, kind, sec, list: out, rm, best: out.reduce((a, x) => !a || x.v > a.v ? x : a, null), say: liftSay(out, kind, sec)};
 }
 // Én setning om utviklingen. Ser på de siste åtte ukene, og på om de siste øktene har slått det beste fra før.
-function liftSay(list, kind){
-  const unit = v => kind === 'reps' ? fmt(v) + ' reps' : fmt(Math.round(v * 2) / 2) + ' kg';
-  const what = kind === 'reps' ? 'Flest reps' : kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
+function liftSay(list, kind, sec){
+  const unit = v => kind === 'reps' ? fmt(v) + (sec ? ' sek' : ' reps') : fmt(Math.round(v * 2) / 2) + ' kg';
+  const what = kind === 'reps' ? (sec ? 'Lengste tid' : 'Flest reps') : kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
   if (!list.length) return '';
   if (list.length === 1) return 'Logg løftet én gang til, så kommer kurven.';
   const last = list[list.length - 1], from = last.date - 56 * 864e5;
@@ -7602,7 +7797,7 @@ function liftChart(st, per){
   const line = pts.map(x => X(x.date).toFixed(1) + ',' + Y(x.v).toFixed(1)).join(' ');
   const grid = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="lc-grid"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" class="lc-ax">${r(v)}</text>`).join('');
   const last = pts[pts.length - 1], first = pts[0];
-  const lbl = `${st.kind === 'reps' ? 'Flest reps' : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM'} fra ${liftDate(first.date)} til ${liftDate(last.date)}: fra ${fmt(r(first.v))} til ${fmt(r(last.v))}${st.kind === 'reps' ? ' reps' : ' kg'}, høyest ${fmt(r(Math.max(...pts.map(x => x.v))))}.`;
+  const lbl = `${st.kind === 'reps' ? (st.sec ? 'Lengste tid' : 'Flest reps') : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM'} fra ${liftDate(first.date)} til ${liftDate(last.date)}: fra ${fmt(r(first.v))} til ${fmt(r(last.v))}${st.kind === 'reps' ? (st.sec ? ' sek' : ' reps') : ' kg'}, høyest ${fmt(r(Math.max(...pts.map(x => x.v))))}.`;
   return `<svg class="lchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lbl)}">
     ${grid}
     <polyline points="${line}" fill="none" class="lc-line" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -7615,7 +7810,7 @@ const liftLogged = L => S.history.some(h => !h.skipped && h.ex && h.ex.some(e =>
 const liftTitle = L => liftLogged(L) ? `<button class="ex-name" data-a="liftsee:${L}" aria-label="${esc(liftName(L))}: se tidligere økter">${esc(liftName(L))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : esc(liftName(L));
 function vLift(l){
   const st = liftStats(l), name = liftName(l), per = ui.liftPer || 'all';
-  const unit = st.kind === 'reps' ? ' reps' : ' kg', val = v => fmt(Math.round(v * 2) / 2);
+  const unit = st.kind === 'reps' ? (st.sec ? ' sek' : ' reps') : ' kg', val = v => fmt(Math.round(v * 2) / 2);
   const fromWo = ui.liftBack && ui.liftBack.tab === 'today';
   let h = `<button class="link" data-a="liftx">${fromWo ? '‹ Tilbake til ' + (ui.liftBack.lbl || 'økta') : '‹ Fremgang'}</button>
     <header class="head"><p class="eyebrow">${fromWo ? 'Tidligere økter' : 'Fremgang'}</p><h1 tabindex="-1">${esc(name)}</h1></header>`;
@@ -7623,7 +7818,7 @@ function vLift(l){
   const last = st.list[st.list.length - 1], what = st.kind === 'reps' ? 'Flest reps' : st.kind === 'top' ? 'Tyngste vekt' : 'Anslått 1RM';
   h += `<section class="box">
     <div class="log-sum">
-      <div><b>${val(last.v)}<small>${unit.trim()}</small></b><span>${st.kind === 'e1' ? 'anslått 1RM nå' : st.kind === 'reps' ? 'flest reps sist' : 'tyngste sist'}</span></div>
+      <div><b>${val(last.v)}<small>${unit.trim()}</small></b><span>${st.kind === 'e1' ? 'anslått 1RM nå' : st.kind === 'reps' ? (st.sec ? 'lengste tid sist' : 'flest reps sist') : 'tyngste sist'}</span></div>
       <div><b>${val(st.best.v)}<small>${unit.trim()}</small></b><span>beste · ${liftDate(st.best.date)}</span></div>
       <div><b>${st.list.length}</b><span>${st.list.length === 1 ? 'økt' : 'økter'}</span></div>
     </div>
@@ -7703,14 +7898,14 @@ function vLog(){
     const title = sess.free ? (sess.pete ? 'Pete Plan' : sess.wod ? 'Metcon' : 'Fri økt') : sess.day;
     // Én linje per økt: løftene med toppvekt, eller hva den frie økta var. Trykk for detaljer.
     const sum = sess.free ? (sess.pete ? esc(sess.pete.name) : sess.wod ? esc(sess.wod.navn) : sess.note ? esc(sess.note.slice(0, 60)) : '')
-      : sess.ex.some(e => !e.rm) ? Object.entries(sess.ex.filter(e => !e.rm).reduce((m, e) => (m[e.lift] = Math.max(m[e.lift] || 0, ...e.sets.map(x => x.w)), m), {})).map(([l, w]) => liftName(l) + ' ' + fmt(w)).join(' · ')
+      : sess.ex.some(e => !e.rm) ? Object.entries(sess.ex.filter(e => !e.rm && !e.nw).reduce((m, e) => (m[e.lift] = Math.max(m[e.lift] || 0, ...e.sets.map(x => x.w)), m), {})).map(([l, w]) => liftName(l) + ' ' + fmt(w)).join(' · ')
       : sess.cond ? esc(sess.cond.title) : '';
     const vol = sess.free ? 0 : sess.ex.reduce((s,e) => s + e.sets.reduce((v,x) => v + (x.d||0)*x.w, 0), 0);
     const body = !open ? '' : sess.free ? noteH : `<p class="muted small">${p ? p.name + ' · ' : ''}${sess.sub} · ${fmt(Math.round(vol))} kg totalt</p>
       ${sess.ex.map(e => {
         const ws = [...new Set(e.sets.map(x => x.w))];
         const reps = e.sets.map(x => x.d == null ? '–' : x.d);
-        const right = e.rm ? `<span class="muted">${e.sw ? 'Byttet ut' : 'Fjernet'}</span>` : ws.length === 1 ? reps.join(' ') + ' × ' + fmt(ws[0]) + ' kg' : e.sets.map(x => (x.d == null ? '–' : x.d) + '×' + fmt(x.w)).join(' · ');
+        const right = e.rm ? `<span class="muted">${e.sw ? 'Byttet ut' : 'Fjernet'}</span>` : e.nw && !Math.max(...ws) ? setsLine(e, true) : ws.length === 1 ? reps.join(' ') + ' × ' + fmt(ws[0]) + ' kg' : e.sets.map(x => (x.d == null ? '–' : x.d) + '×' + fmt(x.w)).join(' · ');
         const extra = [e.tag, e.rpe != null ? 'RPE ' + fmt(e.rpe) : e.q ? (LE_Q.concat(RP_Q).find(([v]) => v === e.q) || [, e.q])[1].toLowerCase() : null].filter(Boolean).join(' · ');
         return `<div class="ln"><span>${liftName(e.lift)}${extra ? ' <span class="muted">' + extra + '</span>' : ''}</span><span>${right}</span></div>`;
       }).join('')}
@@ -9334,7 +9529,7 @@ function sharePlan(x){
   return Object.assign(extra.length ? {x: extra} : {}, {prog: p ? p.name : '', day: x.day, sub: x.sub || '', acc: x.acc || '', ex: x.ex.map(e => {
     const r = rmOf(e.lift) ? e.lift : e.slot && rmOf(e.slot) ? e.slot : null;
     return {l: e.lift, n: liftName(e.lift), b: LIFTS[e.lift] && LIFTS[e.lift].bar ? 1 : 0, tag: e.tag || '', rest: e.rest || 120, wu: e.wu || null, r,
-      rir: e.rpFree ? e.rir : undefined,   // RP: reps er ikke et mål, sett tas til så mange i reserve
+      nw: e.nw, sec: e.sec, rir: e.rpFree ? e.rir : undefined,   // RP: reps er ikke et mål, sett tas til så mange i reserve
       s: e.sets.map(y => Object.assign({t: y.t, f: !y.w ? 0 : r ? Math.round(y.w / rmOf(r) * 1000) / 1000 : null}, y.am ? {am: 1} : {}, y.c ? {c: y.c} : {}))};
   })});
 }
@@ -9381,9 +9576,9 @@ function guestSess(s){
       const rm = e.r ? rmOf(e.r) : null, bar = LIFTS[e.l] && LIFTS[e.l].bar ? BAR() : 0;
       // Uten andel av 1RM (eieren mangler maks eller har ikke satt vekt): det du løftet sist i øvelsen
       const last = lastW(e.l);
-      return {key: e.l, lift: e.l, slot: e.l, tag: e.tag, rest: e.rest, wu: e.wu, adj: true, rpFree: e.rir != null || undefined, rir: e.rir,
-        hint: last == null && e.s.some(y => y.f == null) ? 'Appen kunne ikke regne ut vekten, så velg den selv med − og +.' : '',
-        sets: e.s.map(y => Object.assign({t: y.t, w: y.f ? Math.max(bar, r25(y.f * rm)) : last != null ? last : y.f == null ? bar : 0, am: !!y.am, d: null}, y.c ? {c: y.c} : {}))};
+      return {key: e.l, lift: e.l, slot: e.l, tag: e.tag, rest: e.rest, wu: e.wu, adj: !e.nw, nw: e.nw ? 1 : undefined, sec: e.sec ? 1 : undefined, rpFree: e.rir != null || undefined, rir: e.rir,
+        hint: !e.nw && last == null && e.s.some(y => y.f == null) ? 'Appen kunne ikke regne ut vekten, så velg den selv med − og +.' : '',
+        sets: e.s.map(y => Object.assign({t: y.t, w: e.nw ? 0 : y.f ? Math.max(bar, r25(y.f * rm)) : last != null ? last : y.f == null ? bar : 0, am: !!y.am, d: null}, y.c ? {c: y.c} : {}))};
     })};
   if (w) { x.wod = {id: w.i, navn: wodTitle(w), tekst: w.x, resultat: ''}; x.metcon = true; }
   else {
@@ -10321,13 +10516,13 @@ document.addEventListener('click', ev => {
       // Å rette reps på et sett som er gjort, starter ikke pausen på nytt
       if (was == null && x.d != null) restAfterSet(S.draft, +r[0]);
       ui.fresh = r[0] + ':' + r[1];
-      registeredSet(before, previous, liftName(ex.lift) + ', sett ' + (+r[1] + 1) + (x.d == null ? ' fjernet' : ': ' + x.d + ' reps')); break;
+      registeredSet(before, previous, liftName(ex.lift) + ', sett ' + (+r[1] + 1) + (x.d == null ? ' fjernet' : ': ' + x.d + ' ' + unitOf(ex, x.d))); break;
     }
     case 'fixrep': case 'setclear': {
       const ex = S.draft && S.draft.ex[+r[0]], x = ex && ex.sets[+r[1]]; if (!x || x.d == null) break;
       const before = rememberSet(+r[0]), previous = todayCurrent(S.draft);
-      if (a === 'setclear') { x.d = null; ui.fix = null; } else x.d = Math.max(0, Math.min(99, x.d + (+r[2])));
-      registeredSet(before, previous, liftName(ex.lift) + ', sett ' + (+r[1] + 1) + (x.d == null ? ' fjernet' : ': ' + x.d + ' reps')); break;
+      if (a === 'setclear') { x.d = null; ui.fix = null; } else x.d = Math.max(0, Math.min(99, x.d + (+r[2]) * (ex.sec ? 5 : 1)));
+      registeredSet(before, previous, liftName(ex.lift) + ', sett ' + (+r[1] + 1) + (x.d == null ? ' fjernet' : ': ' + x.d + ' ' + unitOf(ex, x.d))); break;
     }
     // Trykk på arket: neste oppvarmingssett, ellers neste arbeidssett, føres inn med målet som reps
     case 'next': { ui.fix = null;
@@ -10349,7 +10544,7 @@ document.addEventListener('click', ev => {
     }
     case 'am': { const x = S.draft.ex[+r[0]].sets[+r[1]]; x.d = Math.max(0, Math.min(99, x.d + (+r[2]))); save(); render(); break; }
     case 'rpp': { const e = S.draft && S.draft.ex[+r[0]]; if (!e) break; const si = e.sets.findIndex(x => x.d == null); if (si < 0) break;
-      e.pend = Math.max(0, Math.min(60, pendReps(e, si) + (+r[1]))); save(); render(); break; }
+      e.pend = Math.max(0, Math.min(60, pendReps(e, si) + (+r[1]) * (e.sec ? 5 : 1))); save(); render(); break; }
     case 'rpcal': { const e = S.draft && S.draft.ex[+r[0]]; if (!e) break; e.cal = r[1] || undefined; save(); render(); break; }
     case 'rpe': S.draft.ex[+r[0]].rpe = +r[1]; save(); render(); answered(+r[0]); break;
     case 'q': S.draft.ex[+r[0]].q = r[1]; save(); render(); answered(+r[0]); break;
