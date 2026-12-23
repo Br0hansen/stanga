@@ -1299,7 +1299,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 151;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 152;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -4910,6 +4910,9 @@ function progressUser(p, a, s){
     const xc = x.st ? Object.assign({}, x, {sets: stCore(x.st, x.sets)}) : x;
     const R = RULES[e.rule] || RULES.fixed, st = a.lifts[x.key] || (a.lifts[x.key] = {w: xc.sets[0].w, fails: 0}), hit = xc.sets.every(y => y.d != null && y.d >= y.t);
     if (s.light && !R.light) { notes.push({name: liftName(x.lift), text:'Lett uke. Vekta står på ' + fmt(st.w) + ' kg', kind:'same'}); return; }
+    // Endret du vekta i økta, regnes neste økt fra vekta du brukte. Bølge regner fra treningsmaksen, og der gjelder endringen bare i dag.
+    const used = xc.sets.filter(y => y.d != null).pop();
+    if (x.wAdj && !R.scheme && !R.adj && used) st.w = used.w;
     notes.push(Object.assign({name: liftName(x.lift)}, R.next(e, st, xc, hit, uw)));
   });
   userAdvance(p, a, s);
@@ -6835,8 +6838,10 @@ function restAfterSet(s, ei){
   restAfter(e.rest);
 }
 // Vekta kan justeres i økta: der programmet selv åpner for det (e.adj), og i programmene med én fast arbeidsvekt per løft.
-// Lineære programmer og GZCLP regner neste økt fra vekta du endte på (se progress). I 5/3/1 gjelder endringen bare i dag.
-const adjToday = (e, p) => !!(e.adj || (p && ['linear', 'gzclp', '531'].includes(p.prog) && e.sets.some(x => x.d == null)));
+// Lineære programmer, GZCLP og egne programmer regner neste økt fra vekta du endte på (se progress og progressUser). I 5/3/1 gjelder endringen bare i dag.
+const adjToday = (e, p) => !!(e.adj || (p && ['linear', 'gzclp', '531', 'user'].includes(p.prog) && e.sets.some(x => x.d == null)));
+// Endringen gjelder bare i dag: 5/3/1, Bølge i egne programmer (vekta regnes fra treningsmaksen), og lette uker
+const adjOnce = (e, p, s) => !!p && (p.prog === '531' || (p.prog === 'user' && !!((s && s.light) || /\.w$/.test(e.key || ''))));
 // Øvelsen venter på et svar (RPE eller kvalitet) etter at settene er gjort. Svaret styrer vektene videre.
 const exAsks = e => { const all = e.sets.every(x => x.d != null);
   return !!((e.sp && all && ((e.part === 'extra' && e.rpe == null) || ((e.part === 'top' || e.part === 'back' || e.ask) && (e.slot === 'clean' ? e.q == null : e.rpe == null))))
@@ -7430,7 +7435,7 @@ function vToday(){
         : canNext && S.history.filter(x => !x.free && !x.skipped).length < 3 ? '<p class="chip-hint">Trykk på et ferdig sett for å rette det.</p>' : ''}
       ${e.sp ? spExtras(e, ei) : ''}
       ${e.rpAsk && allDone(e) ? rpRate(e, ei) : ''}
-      ${adjT ? `<div class="amrap adj-w"><span>Vekt i dag${e.adj ? '' : `<small>${p.prog === '531' ? 'Bare denne økta' : 'Neste økt regnes herfra'}</small>`}</span>
+      ${adjT ? `<div class="amrap adj-w"><span>Vekt i dag${adjOnce(e, p, S.draft) ? '<small>Bare denne økta</small>' : e.adj ? '' : '<small>Neste økt regnes herfra</small>'}</span>
         <button class="step wide" data-a="w:${ei}:-1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Lettere manual' : '2,5 kg lettere'}">${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Lettere' : '− 2,5 kg'}</button>
         <button class="step wide" data-a="w:${ei}:1" aria-label="${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Tyngre manual' : '2,5 kg tyngre'}">${LIFTS[e.lift] && LIFTS[e.lift].db ? 'Tyngre' : '+ 2,5 kg'}</button></div>` : ''}</div>` : ''}
       <div class="today-tools">${vidOf(e.lift) ? `<button class="link" data-a="video:${e.lift}" aria-haspopup="dialog" aria-label="Video av ${esc(liftName(e.lift).toLowerCase())}">Video</button>` : ''}<button class="link today-menu" data-a="exmenu:${k}" aria-expanded="${!!menuOpen}" aria-haspopup="dialog" aria-controls="exerciseSheet" aria-label="Endre øvelse: ${esc(liftName(e.lift))}">Endre øvelse ${chev}</button></div>
