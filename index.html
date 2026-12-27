@@ -1302,7 +1302,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 154;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 155;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -8366,7 +8366,26 @@ function updateTodayRest(left){
   $('#todayRestLabel').textContent = resting && left <= 0 ? 'Klar' : resting && ui.rest.lbl ? ui.rest.lbl : 'Pause';
   $('#todayRestTime').textContent = !resting ? controls.dataset.idle || '—' : left > 0 ? mmss(Math.ceil(left)) : '+' + mmss(-left);
 }
+// Pausen lagres når den endres, så den fortsetter hvis appen lastes på nytt midt i økta (ny versjon, eller lukket og åpnet).
+// Den hører til én økt (s), og hentes bare fram igjen i den.
+const REST_KEY = KEY + '.rest';
+let restSaved;   // undefined: første gang skrives alltid, så en gammel pause ryddes bort
+function restStore(){
+  const v = ui.rest && S.draft ? JSON.stringify({s: S.draft.started, r: ui.rest}) : null;
+  if (v === restSaved) return;
+  restSaved = v;
+  try { v ? localStorage.setItem(REST_KEY, v) : localStorage.removeItem(REST_KEY); } catch(e) {}
+}
+function restLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(REST_KEY));
+    if (!o || !S.draft || o.s !== S.draft.started || S.draft.pauseAt || !(o.r.end > 0 && o.r.total > 0)) return;
+    ui.rest = o.r;
+    addEventListener('click', unlockAudio, {once: true});   // lyden må åpnes av et trykk etter en omlasting
+  } catch(e) {}
+}
 function updateRest(){
+  restStore();
   const te = $('#todayElapsed'); if (te && !te.dataset.paused) te.textContent = mmss((Date.now() - +te.dataset.t0) / 1000);
   const el = $('#rest'), stage = document.querySelector('.stage');
   if (!ui.rest) { el.hidden = true; delete stage.dataset.rest; stage.style.setProperty('--lvl','0%'); updateTodayRest(); return; }
@@ -8389,6 +8408,7 @@ function updateRest(){
   $('#restL').textContent = left > 0 ? 'av ' + mmss(ui.rest.total) : 'Klar for neste sett';
   updateTodayRest(left);
 }
+restLoad();
 setInterval(updateRest, 250);
 
 let lock = null;
@@ -11278,7 +11298,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    Når appen åpnes, hentes den alltid fra nettet (se sw.js). Men iPhone vekker ofte appen fra
    bakgrunnen uten å laste den på nytt. Derfor sjekker vi APP_VERSION på GitHub når appen kommer
    i forgrunnen, høyst én gang i minuttet. Er den høyere, laster appen seg selv på nytt.
-   Det er trygt: alt du trykker eller skriver, lagres med en gang. Holder du på å skrive, venter vi. */
+   Det er trygt: alt du trykker eller skriver, lagres med en gang, og pauseklokka fortsetter (se restLoad). Holder du på å skrive, venter vi. */
 let lastCheck = 0, newVersion = 0;
 async function checkUpdate(){
   if (location.protocol !== 'https:' || !navigator.onLine || Date.now() - lastCheck < 60e3) return;
