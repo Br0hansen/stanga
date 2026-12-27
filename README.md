@@ -268,9 +268,9 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 | **Skråbenk og skuldre** | Skråbenk 4 × 6–10, supersett: sittende kabelroing 4 × 8–12 og sidehev 4 × 12–20 |
 | **Lett benk og bein** | Benkpress 3 × 8–10, hack squat 5 × 6–10, rumensk markløft 4 × 6–10 |
 
-- **Vekter:** Tung benk øker 2,5 kg når 5 × 5 sitter, og går ned 5 % etter tre bom på rad. Resten har dobbel progresjon, og neste repmål regnes fra repsene du faktisk tok. Tung og lett benk har hver sin vekt.
+- **Vekter:** Tung benk øker 2,5 kg når 5 × 5 sitter, og går ned 5 % etter tre bom på rad. Resten har dobbel progresjon, og neste repmål regnes fra repsene du faktisk tok. Tung og lett benk har hver sin vekt. Startvektene foreslås som 83 og 74 % av anslått 1RM fra sist du tok benk (90 kg × 8 gir 95 og 85 kg).
 - **Supersett:** 90 sekunder mellom pull-ups og stangroing, fordi de trener de samme musklene, og 45 sekunder mellom kabelroing og sidehev.
-- **Teknisk:** Programmet går på motoren for egne programmer (`userDef`) og legges til i `PROGRAMS`. Fire felt på øvelsen finnes bare her: `drop`, `best`, `sw` og `hint`. De følger ikke med når programmet kopieres. Testene står i `tests/benk-badeshorts.test.cjs`.
+- **Teknisk:** Programmet går på motoren for egne programmer (`userDef`) og legges til i `PROGRAMS`. Fem felt på øvelsen finnes bare her: `drop`, `best`, `sw`, `hint` og `start`. De følger ikke med når programmet kopieres. Testene står i `tests/benk-badeshorts.test.cjs`.
 
 ## Idrettsstyrke ungdom
 

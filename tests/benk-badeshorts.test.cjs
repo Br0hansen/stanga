@@ -51,3 +51,19 @@ test('it can be copied, but not edited, shared or deleted like your own', () => 
   assert.doesNotMatch(html, /pe:edit:benkbad|ps:pick:benkbad|confirm:pdel:benkbad/);
   assert.deepEqual(f.state("copyOf(prog('benkbad')).days.flatMap(d=>d.ex).filter(e=>e.best||e.drop||e.sw||e.hint)"), []);
 });
+
+test('the start weights are heavier for 5x5 than for 3x8-10, from the last bench session', () => {
+  const f = fixture();
+  f.run("S.history=[{date:Date.now()-864e5,ex:[{lift:'bench',sets:[{t:8,w:90,d:8},{t:8,w:90,d:8}]}]}]");
+  const val = k => f.run("vUserStart(prog('benkbad'))").match(new RegExp(`data-key="${k}"[^>]*value="([^"]*)"`))[1];
+  assert.equal(val('bench.l5'), '95');
+  assert.equal(val('bench.d8-10'), '85');
+});
+
+test('both bench weights can be corrected under Arbeidsvekter while the program is active', () => {
+  const f = fixture('benkbad');
+  f.run("S.active.lifts['bench.l5']={w:90,fails:0};S.active.lifts['bench.d8-10']={w:90,fails:0};");
+  const html = f.run('vTraining()');
+  assert.match(html, /Benkpress · Arbeidsvekt \(5 reps\)/);
+  assert.match(html, /Benkpress · Arbeidsvekt \(8–10 reps\)/);
+});

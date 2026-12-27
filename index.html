@@ -1302,7 +1302,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 155;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 156;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -4976,13 +4976,13 @@ function userAdvance(p, a, s){
 /* ---------- Benk & Badeshorts (ferdig program på motoren for egne programmer) ----------
    Tre økter i rotasjon: tung benk, skråbenk og skuldre, lett benk og bein. Felt som bare finnes her:
    drop = prosent ned etter tre bom (ellers 10), best = neste repmål regnes fra repsene du tok, ikke fra målet,
-   sw = sekunder pause mellom øvelsene i supersettet (ellers GRP_SWITCH), hint = teksten under øvelsen, mcPlan = metconen etterpå. */
+   sw = sekunder pause mellom øvelsene i supersettet (ellers GRP_SWITCH), hint = teksten under øvelsen, start = foreslått startvekt som andel av anslått 1RM, mcPlan = metconen etterpå. */
 const BB_MC = 'Ca. 30 minutter etter styrken. Velg en fra øktbanken, eller din egen.';
 const bbEx = (lift, sets, reps, hi, rest, left, more) => Object.assign({lift, sets, reps, hi, rule:'double', inc:2.5, rest, best:true,
   hint:'Stopp når du har ' + left + ' reps igjen. Tar du flere reps enn målet, registrer dem, så øker vekta fortere.'}, more);
 PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts', sched:{mode:'rot', per:3, wd:[0,null,1,null,2,null,null]}, days:[
   {name:'Tung benk', mcPlan:BB_MC, ex:[
-    {lift:'bench', sets:5, reps:5, hi:9, rule:'linear', inc:2.5, rest:180, drop:5, hint:'Velg en vekt der du har 1–2 reps igjen i siste sett.'},
+    {lift:'bench', sets:5, reps:5, hi:9, rule:'linear', inc:2.5, rest:180, drop:5, start:.83, hint:'Velg en vekt der du har 1–2 reps igjen i siste sett.'},
     bbEx('l_pullups', 4, 6, 10, 90, '1–2', {sw:90}),
     bbEx('row', 4, 8, 10, 90, '1–2', {link:true})]},
   {name:'Skråbenk og skuldre', mcPlan:BB_MC, ex:[
@@ -4990,7 +4990,7 @@ PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts',
     bbEx('l_seated_cable_rows', 4, 8, 12, 90, '0–2', {sw:45}),
     bbEx('l_side_lateral_raise', 4, 12, 20, 90, '0–2', {link:true, inc:1})]},
   {name:'Lett benk og bein', mcPlan:BB_MC, ex:[
-    bbEx('bench', 3, 8, 10, 150, '2–3'),
+    bbEx('bench', 3, 8, 10, 150, '2–3', {start:.74}),
     bbEx('l_hack_squat', 5, 6, 10, 150, '1–2'),
     bbEx('rdl', 4, 6, 10, 120, '2')]}
 ]}), {name:'Benk & Badeshorts', origin:'Eget program', level:'Middels til erfaren',
@@ -5003,7 +5003,7 @@ const COPYABLE = p => p && (p.prog === 'user' || p.prog === 'linear' || p.prog =
 const defaultWd = (n, per) => { const k = Math.min(7, Math.max(1, per || n)), at = [[0],[0,3],[0,2,4],[0,1,3,4],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6]][k - 1];
   const wd = Array(7).fill(null); at.forEach((d, i) => { wd[d] = i % n; }); return wd; };
 function copyOf(p){
-  if (p.prog === 'user') { const c = clone(p.user); ['id', 'share', 'gone', 'by', 'rev'].forEach(k => delete c[k]); c.days.forEach(d => { delete d.mcPlan; d.ex.forEach(e => ['drop', 'best', 'hint', 'sw'].forEach(k => delete e[k])); }); c.name = (c.name + ' (kopi)').slice(0, 40); c.from = p.id; return c; }
+  if (p.prog === 'user') { const c = clone(p.user); ['id', 'share', 'gone', 'by', 'rev'].forEach(k => delete c[k]); c.days.forEach(d => { delete d.mcPlan; d.ex.forEach(e => ['drop', 'best', 'hint', 'sw', 'start'].forEach(k => delete e[k])); }); c.name = (c.name + ' (kopi)').slice(0, 40); c.from = p.id; return c; }
   const a = S.active && S.active.programId === p.id ? S.active : null, L = l => a ? sw(a, l) : l;
   const ex = (lift, sets, reps, rule, iv, rest, hi) => ({lift: L(lift), sets, reps, hi: hi || reps + 4, rule, inc: iv, rest});
   let days;
@@ -5278,6 +5278,9 @@ function vUserStart(p){
   const a = S.active && S.active.programId === p.id ? S.active : null;
   const sug = k => { const L = k.split('.')[0];
     if (a && a.lifts && a.lifts[k]) return a.lifts[k].w;
+    // Samme løft tungt og lett (Benk & Badeshorts): en andel av anslått 1RM fra sist, ellers får begge samme vekt
+    const e = userExs(p.user).find(x => ukey(x) === k), ld = e && e.start && lastDone(L), e1 = ld ? bestE1(ld.e.sets.filter(y => y.d > 0)) : 0;
+    if (e1 > 0) return Math.max(r25(e1 * e.start), minW(L));
     const h = lastW(L); if (h != null) return Math.max(h, minW(L));
     return LIFTS[L] && LIFTS[L].bar ? BAR() : LIFTS[L] && LIFTS[L].bw ? 0 : null; };
   if (!Object.keys(p.inputs).length) return '<h2 class="sec">Startvekter</h2><p class="small muted">Ingen av øvelsene bruker vekt, så du kan aktivere programmet med en gang.</p>';
