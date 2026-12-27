@@ -1302,7 +1302,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 153;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 154;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -4312,6 +4312,10 @@ const REFS = {
   andersson:{a:'Andersson mfl. 2017', j:'Br J Sports Med', doi:'10.1136/bjsports-2016-096226', t:'Skulderøvelser i oppvarmingen ga færre skulderplager hos elitespillere i håndball'},
   currier:  {a:'Currier mfl. 2023', j:'Br J Sports Med', doi:'10.1136/bjsports-2023-106807', t:'Tung last, flere sett og tre økter i uka rangerte høyest for styrke'},
   lopez:    {a:'Lopez mfl. 2021', j:'Med Sci Sports Exerc', doi:'10.1249/MSS.0000000000002585', t:'Høy og moderat last gir mer styrke enn lett last'},
+  // Slått opp i PubMed 2026-12-27 (Benk & Badeshorts)
+  acsm26:   {a:'ACSM 2026', j:'Med Sci Sports Exerc', doi:'10.1249/MSS.0000000000003897', t:'Retningslinjer for styrketrening, bygd på 137 systematiske oversikter'},
+  benkvl:   {a:'Pareja-Blanco mfl. 2026', j:'Med Sci Sports Exerc', doi:'10.1249/MSS.0000000000003988', t:'158 trente menn: 70–85 % av 1RM ga mest styrke og vekst i benk'},
+  supers:   {a:'Zhang mfl. 2025', j:'Sports Med', doi:'10.1007/s40279-025-02176-8', t:'Supersett og vanlige sett gir lik fremgang'},
   pelland:  {a:'Pelland mfl. 2026', j:'Sports Med', doi:'10.1007/s40279-025-02344-w', t:'Mer volum og frekvens gir mer styrke, men gevinsten flater ut'},
   ralston:  {a:'Ralston mfl. 2017', j:'Sports Med', doi:'10.1007/s40279-017-0762-7', t:'Flere ukentlige sett gir mer styrke enn få'},
   schoen:   {a:'Schoenfeld mfl. 2017', j:'J Sports Sci', doi:'10.1080/02640414.2016.1210197', t:'Mer volum gir mer muskelvekst'},
@@ -4646,6 +4650,27 @@ const GUIDE = {
     metconRefs:['eddens','schumann'],
     watch:'Blir det tunge løftet tyngre enn RPE 8, ta av vekt samme dag. Skaler volumet hvis skuldre eller albuer protesterer.'
   },
+  benkbad: {
+    focus:'Styrke i benkpress og muskelvekst i bryst, rygg og skuldre. Beina får én økt i uka.',
+    fits:'Deg som har trent en stund, trener tre dager i uka, liker metcon og har benken som favorittløft.',
+    notFor:'Deg som vil prioritere knebøy og markløft, eller er helt ny med stang.',
+    how:'Benken er tung den ene dagen (5 × 5) og lettere den andre (3 × 8–10), med skråbenk imellom. Start tung benk på omtrent 80 % av 1RM, og lett benk rundt 10 kg lavere. Pull-ups og stangroing trener de samme musklene, så der er det 90 sekunder pause mellom øvelsene. Er du tydelig sliten, halverer du settene i én uke.',
+    science:[
+      ['Styrke øker mest med tung last (minst 80 % av 1RM), løftet først i økta og minst to økter i uka. For vekst hjelper det med minst 10 sett per muskel i uka.','A',['acsm26']],
+      ['Høyere frekvens gir litt mer styrke, men utgjør lite for muskelvekst. Derfor er benken fordelt på to dager.','B',['pelland']],
+      ['I benkpress ga 70–85 % av 1RM mest styrke og vekst hos trente menn.','B',['benkvl']],
+      ['Supersett gir omtrent samme fremgang på kortere tid. Med to øvelser for de samme musklene får du gjort mindre.','B',['supers']],
+      ['Du trenger ikke trene til failure for å bli sterkere.','A',['grgic']],
+      ['Selve programmet er ikke testet i studier.','H',[]]
+    ],
+    expect:[
+      ['Benken øker saktere enn knebøy og markløft. Regn med uker på samme vekt.','B',['latella22']],
+      ['Folk responderer svært ulikt på samme trening. Sammenlign deg med deg selv.','B',['hubal']]
+    ],
+    metcon:'Metconen tas etter styrken, ca. 30 minutter. Beina får under 10 sett styrke i uka, så knebøy, utfall og hopp i metconen er bare bra.',
+    metconRefs:['eddens','schumann'],
+    watch:'Bruk sikring eller spotter på tung benk. Protesterer skuldre eller albuer, ta ned vekta i benken først.'
+  },
   ungdom16: {
     focus:'Grunnstyrke i hele kroppen, spenst og kastekraft, og styrke rundt kne, lyske og skulder.',
     fits:'Idrettsutøvere fra omtrent 14 år, for eksempel i håndball, som er ferdige med sesongen, kan møte tre ganger i uka og har en voksen som kan løftene til stede.',
@@ -4789,13 +4814,13 @@ const RULES = {
       const old = st.w;
       if (hit) { st.w = Math.round((old + e.inc) * 100) / 100; st.fails = 0; return {text: fmt(old) + ' → ' + fmt(st.w) + ' kg', kind:'up'}; }
       st.fails = (st.fails || 0) + 1;
-      if (st.fails >= 3) { st.w = Math.max(LIFTS[x.lift] && LIFTS[x.lift].bar ? BAR() : 0, r25(old * .9)); st.fails = 0; return {text:'Ned 10 % til ' + fmt(st.w) + ' kg', kind:'down'}; }
+      if (st.fails >= 3) { const dr = e.drop || 10; st.w = Math.max(LIFTS[x.lift] && LIFTS[x.lift].bar ? BAR() : 0, r25(old * (1 - dr / 100))); st.fails = 0; return {text:'Ned ' + dr + ' % til ' + fmt(st.w) + ' kg', kind:'down'}; }
       return {text:'Samme vekt neste gang (bom ' + st.fails + ' av 3)', kind:'same'};
     }},
   double: {s:'Flere reps først, så mer vekt', n:'Dobbel progresjon', d:'Repsene går opp én om gangen innenfor spennet. Når alle settene når toppen, går vekta opp, og du starter nederst igjen.', inc:true, range:true,
     reps: (e, st) => Math.min(e.hi, Math.max(e.reps, st.r || e.reps)),
     next(e, st, x, hit){
-      const old = st.w, r = x.sets[0].t, u = e.sec ? ' sek' : ' reps', kg = e.nw ? '' : ' på ' + fmt(old) + ' kg';
+      const old = st.w, r = e.best && hit ? Math.min(...x.sets.map(y => y.d)) : x.sets[0].t, u = e.sec ? ' sek' : ' reps', kg = e.nw ? '' : ' på ' + fmt(old) + ' kg';
       if (!hit) return {text: r + u + kg + ' igjen', kind:'same'};
       if (e.nw && r >= e.hi) { st.r = e.hi; return {text: 'Du er på toppen, ' + e.hi + u + '. Målet står. Prøv gjerne en tyngre variant.', kind:'same'}; }
       if (r >= e.hi) { st.w = Math.round((old + e.inc) * 100) / 100; st.r = e.reps; return {text: fmt(old) + ' → ' + fmt(st.w) + ' kg, tilbake til ' + e.reps + u, kind:'up'}; }
@@ -4917,11 +4942,11 @@ function buildUser(p, a){
     const sty = !R.scheme && ST[e.st] && e.st !== 'normal' && !(light && !R.light) ? e.st : null;
     if (light && !R.light) { sets = sets.slice(0, Math.ceil(sets.length / 2)).map(x => Object.assign(x, {w: x.w > 0 ? Math.max(minW(e.lift), r25(x.w * .9)) : x.w})); tag = 'Lett uke'; }
     else if (sty) sets = applySt(sty, e.lift, sets);
-    return Object.assign({key: k, lift: e.lift, slot: e.lift, tag, rest: e.rest || 120, adj: !e.nw && R.adj || undefined, sets}, e.sec ? {sec: 1} : {}, e.nw ? {nw: 1} : {}, sty ? {st: sty} : {}, e.tempo ? {tempo: e.tempo} : {});
+    return Object.assign({key: k, lift: e.lift, slot: e.lift, tag, rest: e.rest || 120, adj: !e.nw && R.adj || undefined, sets}, e.sec ? {sec: 1} : {}, e.nw ? {nw: 1} : {}, sty ? {st: sty} : {}, e.tempo ? {tempo: e.tempo} : {}, e.hint ? {hint: e.hint} : {}, e.sw ? {sw: e.sw} : {});
   });
   // Supersett: en øvelse med link tas sammen med øvelsen over (to eller flere på rad blir trisett eller kjempesett)
   ex.forEach((x, i) => { if (i && d.ex[i].link) x.grp = ex[i - 1].grp || (ex[i - 1].grp = 'u' + di + '.' + (i - 1)); });
-  return {programId: p.id, day: esc(d.name), sub, ex, started: Date.now(), calT, uw, light};
+  return Object.assign({programId: p.id, day: esc(d.name), sub, ex, started: Date.now(), calT, uw, light}, d.mcPlan ? {mcPlan: d.mcPlan, metcon: true, mc: {type: null, min: 30, rpe: null, auto: 1}} : {});
 }
 function progressUser(p, a, s){
   const notes = [], seen = new Set(), defs = userExs(p.user), uw = s.uw != null ? s.uw : Math.floor(a.idx / userPer(p.user));
@@ -4948,13 +4973,37 @@ function userAdvance(p, a, s){
   delete a.wkDay; delete a.wkIdx;
 }
 
+/* ---------- Benk & Badeshorts (ferdig program på motoren for egne programmer) ----------
+   Tre økter i rotasjon: tung benk, skråbenk og skuldre, lett benk og bein. Felt som bare finnes her:
+   drop = prosent ned etter tre bom (ellers 10), best = neste repmål regnes fra repsene du tok, ikke fra målet,
+   sw = sekunder pause mellom øvelsene i supersettet (ellers GRP_SWITCH), hint = teksten under øvelsen, mcPlan = metconen etterpå. */
+const BB_MC = 'Ca. 30 minutter etter styrken. Velg en fra øktbanken, eller din egen.';
+const bbEx = (lift, sets, reps, hi, rest, left, more) => Object.assign({lift, sets, reps, hi, rule:'double', inc:2.5, rest, best:true,
+  hint:'Stopp når du har ' + left + ' reps igjen. Tar du flere reps enn målet, registrer dem, så øker vekta fortere.'}, more);
+PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts', sched:{mode:'rot', per:3, wd:[0,null,1,null,2,null,null]}, days:[
+  {name:'Tung benk', mcPlan:BB_MC, ex:[
+    {lift:'bench', sets:5, reps:5, hi:9, rule:'linear', inc:2.5, rest:180, drop:5, hint:'Velg en vekt der du har 1–2 reps igjen i siste sett.'},
+    bbEx('l_pullups', 4, 6, 10, 90, '1–2', {sw:90}),
+    bbEx('row', 4, 8, 10, 90, '1–2', {link:true})]},
+  {name:'Skråbenk og skuldre', mcPlan:BB_MC, ex:[
+    bbEx('incline', 4, 6, 10, 150, '1–2'),
+    bbEx('l_seated_cable_rows', 4, 8, 12, 90, '0–2', {sw:45}),
+    bbEx('l_side_lateral_raise', 4, 12, 20, 90, '0–2', {link:true, inc:1})]},
+  {name:'Lett benk og bein', mcPlan:BB_MC, ex:[
+    bbEx('bench', 3, 8, 10, 150, '2–3'),
+    bbEx('l_hack_squat', 5, 6, 10, 150, '1–2'),
+    bbEx('rdl', 4, 6, 10, 120, '2')]}
+]}), {name:'Benk & Badeshorts', origin:'Eget program', level:'Middels til erfaren',
+  summary:'Tre styrkeøvelser og en metcon i hver økt. Benkpress to ganger i uka og skråbenk én gang, med rygg og skuldre i supersett. For deg som vil ha tyngre benk og se ut som det.',
+  rule:'Tung benk: klarer du 5 × 5, går vekta opp 2,5 kg neste uke. Bommer du tre uker på rad, går den ned 5 %. Alle andre øvelser har et repspenn: når alle settene når toppen, går vekta opp 2,5 kg (1 kg i sidehev), og du starter nederst igjen.'}));
+
 /* Kopiere et program. StrongLifts og Starting Strength blir lineære. GZCLP: T1 5×3 og T2 3×10 med Trinn,
    T3 3×15–25 med dobbel progresjon. Er programmet aktivt, tas byttene dine med. */
 const COPYABLE = p => p && (p.prog === 'user' || p.prog === 'linear' || p.prog === 'gzclp');
 const defaultWd = (n, per) => { const k = Math.min(7, Math.max(1, per || n)), at = [[0],[0,3],[0,2,4],[0,1,3,4],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6]][k - 1];
   const wd = Array(7).fill(null); at.forEach((d, i) => { wd[d] = i % n; }); return wd; };
 function copyOf(p){
-  if (p.prog === 'user') { const c = clone(p.user); ['id', 'share', 'gone', 'by', 'rev'].forEach(k => delete c[k]); c.name = (c.name + ' (kopi)').slice(0, 40); c.from = p.id; return c; }
+  if (p.prog === 'user') { const c = clone(p.user); ['id', 'share', 'gone', 'by', 'rev'].forEach(k => delete c[k]); c.days.forEach(d => { delete d.mcPlan; d.ex.forEach(e => ['drop', 'best', 'hint', 'sw'].forEach(k => delete e[k])); }); c.name = (c.name + ' (kopi)').slice(0, 40); c.from = p.id; return c; }
   const a = S.active && S.active.programId === p.id ? S.active : null, L = l => a ? sw(a, l) : l;
   const ex = (lift, sets, reps, rule, iv, rest, hi) => ({lift: L(lift), sets, reps, hi: hi || reps + 4, rule, inc: iv, rest});
   let days;
@@ -5239,7 +5288,7 @@ function vUserStart(p){
 }
 // Knappene på programsiden til et eget program, og kopiering av de andre
 function vUserActs(p){
-  if (p.prog !== 'user') return COPYABLE(p) ? `<button class="btn ghost" data-a="pe:copy:${p.id}">Kopier og lag ditt eget</button>` : '';
+  if (p.prog !== 'user' || !UP()[p.id]) return COPYABLE(p) ? `<button class="btn ghost" data-a="pe:copy:${p.id}">Kopier og lag ditt eget</button>` : '';
   const id = p.id, act = S.active && S.active.programId === id;
   return `<div class="row pe-pacts"><button class="btn ghost sm" data-a="pe:edit:${id}">${PD()[id] ? 'Fortsett på utkastet' : 'Endre'}</button><button class="btn ghost sm" data-a="pe:copy:${id}">Kopier</button>
       <button class="btn ghost sm" data-a="ps:pick:${id}">Del med en venn</button>
@@ -6875,7 +6924,7 @@ function restAfterSet(s, ei){
   const m = grpOf(s, e);
   if (m.length > 1) {
     const n = mainDone(e), more = m.some(x => x !== e && x.sets.some(y => y.d == null) && mainDone(x) < n);
-    if (more) { const to = s.ex[todayCurrent(s)]; return restAfter(GRP_SWITCH, true, to && to !== e ? 'Til ' + liftName(to.lift).toLowerCase() : 'Bytt øvelse'); }
+    if (more) { const to = s.ex[todayCurrent(s)]; return restAfter(e.sw || GRP_SWITCH, true, to && to !== e ? 'Til ' + liftName(to.lift).toLowerCase() : 'Bytt øvelse'); }
     return restAfter(Math.max(...m.map(x => x.rest || 90)));
   }
   restAfter(e.rest);
@@ -7683,6 +7732,7 @@ const PROG_WHAT = {
   burghq:'35 publiserte uker fra Burgener Strength HQ',
   mmc12:'Styrke, metcon og finisher i hver økt', emc12:'Styrke og EMOM-er med fire stasjoner',
   cir12:'Styrke og kretser med en ny øvelse hvert minutt', cbe12:'Tre av fire baseløft per uke i rotasjon, med kondisjon',
+  benkbad:'Tyngre benk og bredere skuldre, tre øvelser og metcon i hver økt',
   bro:'Muskelvekst: tre helkroppsøkter, deload i uke 6 og 12',
   ungdom16:'For unge idrettsutøvere: styrke, hopp og kast i 16 uker',
   hybrid:'Velg treningsdager, 8–16 uker og muskelfokus',
@@ -8070,7 +8120,7 @@ function vPlanTab(){
   if (tab === 'library') return h + `<section class="program-library" id="program-content">${vPrograms(!p, true)}</section>`;
   if (!p) return h + `<section class="box" id="program-content"><h2>Ingen aktivt program</h2><p class="small muted">Velg et opplegg fra biblioteket for å få en plan og velge startvekter.</p><button class="btn" data-a="programsection:library">Finn et program</button></section>`;
   if (tab === 'setup') return h + `<section class="program-setup" id="program-content"><div class="box"><span class="lbl">Aktivt program</span><h2>${esc(p.name)}</h2><p class="small muted">Endringer her gjelder programmet fremover.</p>
-      ${p.prog === 'user' ? `<button class="btn" data-a="pe:edit:${p.id}">${PD()[p.id] ? 'Fortsett på utkastet' : 'Endre programmet'}</button>` : ''}</div>
+      ${UP()[p.id] ? `<button class="btn" data-a="pe:edit:${p.id}">${PD()[p.id] ? 'Fortsett på utkastet' : 'Endre programmet'}</button>` : ''}</div>
     <div class="plist">
       <button data-a="trainingpart:weights"><span><b>Arbeidsvekter og treningsmaks</b><small>Juster vektene som styrer kommende økter</small></span>${chev}</button>
       ${slotsOf(p).length ? `<button data-a="trainingpart:swaps"><span><b>Øvelser og bytter</b><small>Velg øvelsene du bruker fast i programmet</small></span>${chev}</button>` : ''}

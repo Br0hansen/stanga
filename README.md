@@ -1,6 +1,6 @@
 # Stanga – treningsapp på hjemskjermen
 
-Styrkeprogrammer (StrongLifts 5×5, Starting Strength, GZCLP, 5/3/1 FSL og BBB, Juggernaut, Cube Method og Strength & Power), Burgener 12 uker og Burgener Strength HQ for olympisk vektløfting, Muscle MetCon 12 uker (styrke, metcon og finisher i hver økt, sekundærløft styrt av RPE), EMOM Capacity 12 uker (styrke som E2MOM og 4-stasjons EMOM-er), Circuit EMOM 12 uker (kretser med åtte stasjoner), Cube EMOM 12 uker (tre baseløft i E4MOM hver økt), RP Hypertrofi på 3 og 5 dager (13 uker i tre mesosykluser), Knebøy, benk og RP (en tung dag med knebøy og benk og to RP-dager), Brosesh (12 uker med tre helkroppsøkter, bygd på RP Strengths hypertrofiguide), Hybridprogram (3–5 dager, 8–16 uker og valgfritt muskelfokus), Hybrid Hypertrophy 12 uker (tre styrkeøvelser og en metcon i hver økt), et konkurranseprogram for ATHX 2027, øktbank med metcons, egne metcons, metcon-klokke og treningslogg. Alle data lagres lokalt på telefonen.
+Styrkeprogrammer (StrongLifts 5×5, Starting Strength, GZCLP, 5/3/1 FSL og BBB, Juggernaut, Cube Method og Strength & Power), Burgener 12 uker og Burgener Strength HQ for olympisk vektløfting, Muscle MetCon 12 uker (styrke, metcon og finisher i hver økt, sekundærløft styrt av RPE), EMOM Capacity 12 uker (styrke som E2MOM og 4-stasjons EMOM-er), Circuit EMOM 12 uker (kretser med åtte stasjoner), Cube EMOM 12 uker (tre baseløft i E4MOM hver økt), RP Hypertrofi på 3 og 5 dager (13 uker i tre mesosykluser), Knebøy, benk og RP (en tung dag med knebøy og benk og to RP-dager), Brosesh (12 uker med tre helkroppsøkter, bygd på RP Strengths hypertrofiguide), Benk & Badeshorts (tung og lett benk, rygg og skuldre i supersett, metcon i hver økt), Hybridprogram (3–5 dager, 8–16 uker og valgfritt muskelfokus), Hybrid Hypertrophy 12 uker (tre styrkeøvelser og en metcon i hver økt), et konkurranseprogram for ATHX 2027, øktbank med metcons, egne metcons, metcon-klokke og treningslogg. Alle data lagres lokalt på telefonen.
 
 ## Utseende: Treningsboka
 
@@ -258,6 +258,20 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 - **Pauser og evaluering:** 2,5 min pause, 90 s på beinspark. Etter uke 4, 8 og 12 minner appen deg om å evaluere arbeidsvekter, kroppsvekt, muskelvekst, metconer og restitusjon. Deload er ikke lagt inn, men tas ved behov.
 - **Teknisk:** `HH_WEEKS`, `HH_HPC`, `HH_DAYS`, `buildHh` og `progressHh` i `index.html`. Instansen har `rm` (10RM), `est` (siste anslag), `hpc` (arbeidsvekt i HPC) og `blk` (blokka, 0–2).
 
+## Benk & Badeshorts
+
+**Program under Program → Bibliotek.** Tre økter i rotasjon, tre styrkeøvelser i hver og ca. 30 minutter metcon etterpå. Uten fast slutt.
+
+| Økt | Øvelser |
+|---|---|
+| **Tung benk** | Benkpress 5 × 5, supersett: pull-ups 4 × 6–10 og stangroing 4 × 8–10 |
+| **Skråbenk og skuldre** | Skråbenk 4 × 6–10, supersett: sittende kabelroing 4 × 8–12 og sidehev 4 × 12–20 |
+| **Lett benk og bein** | Benkpress 3 × 8–10, hack squat 5 × 6–10, rumensk markløft 4 × 6–10 |
+
+- **Vekter:** Tung benk øker 2,5 kg når 5 × 5 sitter, og går ned 5 % etter tre bom på rad. Resten har dobbel progresjon, og neste repmål regnes fra repsene du faktisk tok. Tung og lett benk har hver sin vekt.
+- **Supersett:** 90 sekunder mellom pull-ups og stangroing, fordi de trener de samme musklene, og 45 sekunder mellom kabelroing og sidehev.
+- **Teknisk:** Programmet går på motoren for egne programmer (`userDef`) og legges til i `PROGRAMS`. Fire felt på øvelsen finnes bare her: `drop`, `best`, `sw` og `hint`. De følger ikke med når programmet kopieres. Testene står i `tests/benk-badeshorts.test.cjs`.
+
 ## Idrettsstyrke ungdom
 
 **Program under Program → Bibliotek.** 16 uker styrke for unge idrettsutøvere utenom sesongen, særlig i håndball og andre idretter med hopp, kast og retningsendringer. Tre helkroppsøkter i uka (A, B og C), hopp eller kast først og skuldre til slutt. Vil du bare trene 12 uker, stopper du etter uke 12.
@@ -462,7 +476,7 @@ Kjør `node --test tests/*.test.cjs`. De samme testene kjøres av GitHub Actions
 
 Et program som bryter regel 3 med vilje, står i `UNNTAK` øverst i testen med en grunn. I dag er det bare Burgener Strength HQ, der prosentene kommer fra de publiserte ukene. Sjekken fant og rettet i versjon 134: RP Hypertrofi 3 og 5 dager og Knebøy, benk og RP (10RM gikk bare opp ved ny mesosyklus), ATHX (taket på +2,5 % kunne gi lettere vekt enn du løftet), EMOM Capacity, Circuit EMOM og Cube EMOM (økningen i treningsmaks dekket ikke vekta du tok; Muscle MetCon bruker samme kode og fikk samme regel), Strength & Power (bom i toppsettet senket ikke anslaget) og push press i Burgener 12 uker (vekta ble ikke husket). Med rettingen i Hybrid Hypertrophy slått av, feiler testen, så den fanger den typen feil.
 
-Testene dekker bytte av økt (`bytt-okt`), progresjonen i Hybrid Hypertrophy (`hybrid-hypertrophy`), kort start (`kort-start`), deling av metcon (`metcon-deling`), siden per løft (`loft-side`), oppsummeringen (`oppsummering`), progresjonssjekken (`progresjon`), supersett og settyper (`supersett`), Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
+Testene dekker Benk & Badeshorts (`benk-badeshorts`), bytte av økt (`bytt-okt`), progresjonen i Hybrid Hypertrophy (`hybrid-hypertrophy`), kort start (`kort-start`), deling av metcon (`metcon-deling`), siden per løft (`loft-side`), oppsummeringen (`oppsummering`), progresjonssjekken (`progresjon`), supersett og settyper (`supersett`), Sammen, settlogging, automatisk overgang mellom øvelser og EMOM-runder, pause, angring, AMRAP/RPE, programnavigasjon og lagring/progresjon ved fullført økt. Versjon 95, 96 og 99 ble i tillegg kontrollert i nettleser ved 320 × 740 og 390 × 844 med lokale eksempeldata. Popupen for øvelsesvalg er kontrollert med bytte, retur til originalen, bekreftelse/avbryt, Escape og tilbakeført fokus.
 
 ### Simulering av Pete Plan
 
