@@ -67,3 +67,59 @@ test('both bench weights can be corrected under Arbeidsvekter while the program 
   assert.match(html, /Benkpress · Arbeidsvekt \(5 reps\)/);
   assert.match(html, /Benkpress · Arbeidsvekt \(8–10 reps\)/);
 });
+
+test('the start weights can be left empty, and empty fields start at the bar or 0 kg', () => {
+  const f = fixture(), html = f.run("vDetail(prog('benkbad'))");
+  assert.match(html, /Slik finner du startvekta/);
+  assert.match(html, /data-key="incline.d6-10"[^>]*value=""/);
+  f.run(`document.querySelectorAll=s=>s==='input[data-key]'?[{value:'',dataset:{key:'incline.d6-10'}}]:[];activate('benkbad')`);
+  assert.equal(f.state('S.active.programId'), 'benkbad');
+  assert.deepEqual(f.state("['incline.d6-10','l_hack_squat.d6-10','l_pullups.d6-10'].map(k=>S.active.lifts[k].w)"), [20, 0, 0]);
+});
+
+test('other programs of your own still need a start weight', () => {
+  const f = fixture();
+  f.run(`fieldErr=()=>{};document.querySelectorAll=s=>s==='input[data-key]'?[{value:'',dataset:{key:'squat'}}]:[];S.active=null;activate('sl5x5')`);
+  assert.equal(f.state('S.active'), null);
+  assert.doesNotMatch(f.run("vDetail(prog('sl5x5'))"), /2–3:<.b> dette er startvekta/);
+});
+
+test('the help is shown the first time only, separately for heavy and light bench', () => {
+  const f = fixture('benkbad'), first = (i, ei) => f.run(`S.active.idx=${i};firstTry(prog('benkbad'),S.active,buildSession(prog('benkbad'),S.active).ex[${ei}])`);
+  const hist = (idx, lift, w) => f.run(`S.history.unshift({date:Date.now(),programId:'benkbad',idx:${idx},ex:[{lift:'${lift}',sets:[{t:5,w:${w},d:5}]}]})`);
+  assert.equal(first(0, 0), true);
+  hist(0, 'bench', 95);
+  assert.equal(first(0, 0), false);
+  assert.equal(first(3, 0), false);
+  assert.equal(first(2, 0), true);
+  hist(2, 'l_hack_squat', 0);
+  assert.equal(first(2, 1), true, '0 kg is not a weight you have found');
+  hist(0, 'l_pullups', 0);
+  assert.equal(first(0, 1), false, 'body weight counts');
+});
+
+test('the session shows the help on the current exercise, with a faster step up', () => {
+  const f = fixture('benkbad');
+  f.run("S.draft.ex.forEach(e=>e.sets.forEach(x=>x.w=95))"); f.warm();
+  let html = f.run('vToday()');
+  assert.match(html, /Første gang: sjekk vekta/);
+  assert.match(html, /data-a="w:0:4"/);
+  f.run("S.draft.ex[0].sets.forEach(x=>x.w=20)");
+  assert.match(f.run('vToday()'), /Finn vekta/);
+  f.click('w:0:4');
+  assert.equal(f.state('S.draft.ex[0].sets[0].w'), 30);
+});
+
+test('start weights you typed survive leaving the program page, until you start the program', () => {
+  const f = fixture();
+  f.run(`var mk=()=>[['in-0','bench.l5','95'],['in-1','incline.d6-10','']].map(([id,key,v])=>({id,value:v,defaultValue:v,dataset:{key}}));var dom=mk();
+    document.querySelectorAll=()=>dom;document.getElementById=id=>dom.find(i=>i.id===id)||null;
+    ui.tab='plan';ui.detail='benkbad';startFill();dom[1].value='60';dom[1].dataset.edited='1';
+    startKeep();dom=[];ui.plan={id:'benkbad'};startFill();`);
+  f.run("startKeep();ui.plan=null;dom=mk();startFill()");
+  assert.deepEqual(f.state('dom.map(i=>i.value)'), ['95', '60']);
+  f.run("startKeep();ui.detail='sl5x5';dom=mk();startFill()");
+  assert.deepEqual(f.state('dom.map(i=>i.value)'), ['95', ''], 'another program is not touched');
+  f.run("startForget('benkbad');ui.detail='benkbad';dom=mk();startFill()");
+  assert.deepEqual(f.state('dom.map(i=>i.value)'), ['95', '']);
+});
