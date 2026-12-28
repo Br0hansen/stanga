@@ -350,7 +350,7 @@ Lista viser de seks første linjene av hver metcon. Trykk på en økt for å les
 
 ## Lag en metcon
 
-Knappen **Lag en metcon** i økta, i Fri økt og på startskjermen åpner tre valg: format, tid opptil (10, 15, 20 eller 30 min) og øvelser (tilfeldig, eller de du velger). Øvelsene er de vanligste i Max Metcon, lag-WOD og Basic.
+Knappen **Lag en metcon** i økta, i Fri økt og på startskjermen åpner tre valg: format, tid opptil (10, 15, 20, 30, 40, 50 eller 60 min) og øvelser (tilfeldig, eller de du velger). Øvelsene er de vanligste i Max Metcon, lag-WOD og Basic.
 
 - **Finn i øktbanken** trekker blant øktene for én som passer valgene. Gratis, uten konto og uten nett.
 - **Lag en ny** lager en metcon med Claude Opus 5.6. Krever konto. **Bruk denne** legger den i øktbanken for alle som bruker appen, med typen «Laget i Stanga» og uten navnet på den som laget den. Den som laget den kan slette den, og det kan også brukerne i `private.admins`.

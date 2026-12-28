@@ -1,7 +1,8 @@
 // Instruksjonen og reglene for «Lag en metcon». Øvelsene er de samme som LM_EX i index.html.
-export const EXERCISES = ['Roing', 'SkiErg', 'Sykkel', 'Løp', 'Hoppetau', 'Burpees', 'Boks', 'Pull-ups', 'Toes to bar', 'Pushups', 'Situps',
-  'Wall walk', 'Utfall', 'Knebøy uten vekt', 'Wallballs', 'Kettlebellsving', 'Manualrykk', 'Clean', 'Press og jerk', 'Thruster', 'Devils press',
-  'Markløft', 'Goblet- og frontbøy', 'Slamball'];
+export const EXERCISES = ['Row', 'SkiErg', 'Bike', 'Run', 'Double unders', 'Burpees', 'Box jumps', 'Pull-ups',
+  'Toes to bar', 'Push-ups', 'Sit-ups', 'Wall walks', 'Lunges', 'Air squats', 'DB snatch', 'DB hang power clean',
+  'DB S2OH', 'DB deadlift', 'Devils press', 'DB thruster', 'DB front squat', 'Power clean', 'Power snatch', 'S2OH',
+  'Deadlift', 'Thruster', 'Front squat', 'Wall balls', 'KB swings', 'Goblet squat', 'Slam balls'];
 export const FORMATS = ['For time', 'AMRAP', 'EMOM', 'Intervaller'];
 
 export type Wish = {format: string; minutes: number; exercises: string[]; recent: string[]};
@@ -11,7 +12,7 @@ export type Metcon = {name: string; format: string; minutes: number; exercises: 
 export function readWish(b: any): Wish | null {
   const names = (v: unknown) => Array.isArray(v) ? [...new Set(v)] : null;
   const exercises = names(b?.exercises), recent = names(b?.recent);
-  if (!exercises || !recent || ![10, 15, 20, 30].includes(b.minutes) || !(b.format === '' || FORMATS.includes(b.format))) return null;
+  if (!exercises || !recent || ![10, 15, 20, 30, 40, 50, 60].includes(b.minutes) || !(b.format === '' || FORMATS.includes(b.format))) return null;
   if (![...exercises, ...recent].every(n => EXERCISES.includes(n as string))) return null;
   return {format: b.format, minutes: b.minutes, exercises: exercises as string[], recent: recent as string[]};
 }
@@ -23,6 +24,8 @@ Slik skal metconen være:
 - Alle øvelsene i ønsket er med, og høyst to andre. Er ingen valgt, velger du selv to til fem.
 - Bruk bare øvelser fra denne lista, og bare utstyret de trenger: ${EXERCISES.join(', ')}.
 - Den er ferdig innen tida i ønsket. Regn ut at tida går opp, og bruk det meste av den.
+- Øvelser med DB i navnet, og devils press, gjøres med manualer. Power clean, power snatch, S2OH, deadlift, thruster og front squat uten DB gjøres med stang. S2OH er shoulder to overhead.
+- Når du velger øvelser selv, bruk manualer minst like ofte som stang.
 - Reps og vekt passer til jevn fart hele veien. Få reps på tunge og tekniske løft. Beina skal ikke spares.
 - Varier fra øvelsene i de siste metconene når ønsket gir rom for det.
 
@@ -31,7 +34,7 @@ Slik skriver du teksten i «body». En klokke i appen leser den, så første lin
 - AMRAP: «20 min AMRAP»
 - EMOM: «EMOM 24 min», eller «E2MOM 24 min» når hver stasjon varer to minutter. Stasjonene står som «1: …», «2: …».
 - Intervaller: «5 runder: 4 min arbeid, 1 min pause», eller sekunder: «10 runder: 40 s arbeid, 20 s pause»
-Deretter én øvelse per linje med antall først, for eksempel «15 wallballs @ 9/6 kg» (menn/kvinner) eller «400 m roing». Bruk navnene fra lista. Ingen Markdown.
+Deretter én øvelse per linje med antall først, for eksempel «15 wall balls @ 9/6 kg» (menn/kvinner), «10 DB snatch @ 22,5/15 kg», «12 DB hang power clean @ 2x22,5/15 kg» eller «400 m row». Skriv øvelsene på engelsk med navnene fra lista, også i «note». Resten er på norsk. Ingen Markdown.
 
 «name» er et kort norsk navn, høyst fire ord. «minutes» er hele tida, med pauser og tak. «exercises» er øvelsene du har brukt.
 «note» er forventet resultat og én setning om fart, høyst 200 tegn.`;

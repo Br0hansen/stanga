@@ -13,15 +13,25 @@ test('the exercise list is the same in the app and in the edge function', () => 
   const ts = fs.readFileSync(path.join(root, 'supabase/functions/metcon/prompt.ts'), 'utf8');
   const list = [...ts.match(/EXERCISES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   const f = fixture();
+  assert.deepEqual(JSON.parse(ts.match(/!(\[[\d, ]+\])\.includes\(b\.minutes/)[1]), f.state('LM_T'), 'same durations');
   assert.deepEqual(list.sort(), f.state('LM_EX.map(e=>e[0])').sort());
   assert.deepEqual(f.state('LM_EX.map(e=>lmExOf("10 "+e[0]).includes(e[0]))').filter(x => !x), [], 'each name is recognised in Norwegian text');
 });
 
 test('exercises are read from the text, and an unnamed erg means any machine', () => {
   const f = fixture();
-  assert.deepEqual(f.state("lmExOf('5 runder\\n10 ring rows\\n12 KB swings')"), ['Pull-ups', 'Kettlebellsving']);
-  assert.deepEqual(f.state("lmExOf('500 m erg')"), ['Roing', 'SkiErg', 'Sykkel']);
-  assert.deepEqual(f.state("lmExOf('500 m row / erg')"), ['Roing']);
+  assert.deepEqual(f.state("lmExOf('5 runder\\n10 ring rows\\n12 KB swings')"), ['Pull-ups', 'KB swings']);
+  assert.deepEqual(f.state("lmExOf('500 m erg')"), ['Row', 'SkiErg', 'Bike']);
+  assert.deepEqual(f.state("lmExOf('500 m row / erg')"), ['Row']);
+});
+
+test('dumbbell, barbell and kettlebell lifts are told apart line by line', () => {
+  const f = fixture(), ex = x => f.state(`lmExOf(${JSON.stringify(x)})`);
+  assert.deepEqual(ex('10 hang cleans 2xDB\n8 S2OH @ 60/40 kg'), ['DB hang power clean', 'S2OH']);
+  assert.deepEqual(ex('12 alt. snatch @ 22,5/15 kg\n5 power snatch @ 40/30 kg'), ['DB snatch', 'Power snatch']);
+  assert.deepEqual(ex('10 devils press\n12 DB deadlift'), ['DB deadlift', 'Devils press']);
+  assert.deepEqual(ex('10 KB clean'), []);
+  assert.deepEqual(ex('10 manualrykk\n15 boks\n400 m løp'), ['Run', 'Box jumps', 'DB snatch'], 'metcons made with the first names');
 });
 
 test('the choices filter the bank: time, format and every chosen exercise', () => {
@@ -29,14 +39,14 @@ test('the choices filter the bank: time, format and every chosen exercise', () =
   assert.ok(all > 100);
   f.click('lm:t:15'); f.click('lm:f:AMRAP'); f.click('lm:pick:1');
   assert.match(f.run('vBank()'), /Velg minst én øvelse/);
-  f.click('lm:ex:5'); f.click('lm:ex:14');
+  f.click('lm:ex:5'); f.click(`lm:ex:${f.state("LM_EX.findIndex(e=>e[0]==='Wall balls')")}`);
   const hits = f.state('lmHits()');
   assert.ok(hits.length > 0 && hits.length < all);
   for (const w of hits) { assert.ok(w.m <= 15 && w.f === 'AMRAP' && !w.lag); assert.match(w.x, /burpee/i); }
   f.click('lm:find');
   assert.ok(hits.some(w => w.i === f.state('ui.wod')));
   f.click('wodback');
-  assert.deepEqual(f.state('ui.lm.ex'), ['Burpees', 'Wallballs'], 'the choices are kept');
+  assert.deepEqual(f.state('ui.lm.ex'), ['Burpees', 'Wall balls'], 'the choices are kept');
 });
 
 test('a new metcon is sent as choices only, and is shared when it is used', async () => {
@@ -68,6 +78,15 @@ test('proposals are kept for comparison until they are used or removed', async (
   f.click('lm:open:a3'); f.click('lm:use');
   assert.equal(f.state('S.draft.wod.id'), 'ma3');
   assert.deepEqual(f.state('LMD.map(x=>x.id)'), ['a6','a5','a2']);
+});
+
+test('the pot cooks the equipment of the chosen exercises', () => {
+  const f = open();
+  assert.deepEqual(f.state('LM_EX.map(e=>potKind(e[0])).filter(k=>!POT[k])'), [], 'every exercise has a drawing');
+  f.run("lmS().pick=true;lmS().ex=['DB snatch','DB S2OH','Wall balls']");
+  assert.deepEqual(f.state('[...new Set(potKinds())]'), ['db', 'wb']);
+  assert.ok(f.state('potKinds().length') >= 5);
+  f.run('ui.lmBusy=true'); assert.match(f.run('vBank()'), /class="pot"/);
 });
 
 test('cancel ignores the answer, and errors keep the form', async () => {

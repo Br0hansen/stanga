@@ -1021,6 +1021,19 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .lm .seg button{flex:1 1 0;min-width:max-content;padding:12px 6px;font-size:15px}
 .lm .exgrid{display:flex;flex-wrap:wrap;gap:8px}
 .lm .exgrid .tog{min-height:44px}
+/* Gryta mens en metcon lages. Uten animasjon (redusert bevegelse) ligger utstyret stille over kanten. */
+.pot{display:block;width:min(100%,340px);margin:12px auto 0;overflow:visible}
+.pot .pa{fill:var(--pen)}.pot .pb{fill:var(--ink)}.pot .pc{fill:var(--kond)}.pot .pd{fill:var(--press);stroke:var(--edge);stroke-width:2}
+.pot .pl{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.pot .pi{transform:translate(var(--a),var(--s)) rotate(var(--q));animation:pothop 2.8s calc(var(--i)*-1s) infinite}
+.pot .pf{fill:var(--red);transform-origin:50% 100%;transform-box:fill-box;animation:potfire .5s calc(var(--i)*-.17s) ease-in-out infinite alternate}
+.pot .pe{fill:var(--ink-3)}
+.pot .pu{fill:var(--kond);opacity:.5;transform-origin:center;transform-box:fill-box;animation:potbub 1.4s calc(var(--i)*-.45s) ease-in infinite}
+@keyframes pothop{0%{transform:translate(var(--a),212px) rotate(0);animation-timing-function:cubic-bezier(.2,.7,.5,1)}
+  46%{transform:translate(calc((var(--a) + var(--b))/2),var(--h)) rotate(var(--r));animation-timing-function:cubic-bezier(.5,0,.8,.3)}
+  92%,100%{transform:translate(var(--b),212px) rotate(calc(var(--r)*2))}}
+@keyframes potfire{from{transform:scaleY(.7)}to{transform:scaleY(1.15)}}
+@keyframes potbub{0%{transform:translateY(6px) scale(.4)}70%{opacity:.6}100%{transform:translateY(-5px) scale(1.1);opacity:0}}
 .dock-act.col{display:grid;gap:8px}
 .dock-act.col .btn.ghost{min-height:48px;font-size:16px}
 /* Hjulene: arket kommer opp nederst, raden i midten er valgt */
@@ -1312,10 +1325,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 161;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 162;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [162, 'Flere valg i «Lag en metcon»', 'Nå kan du velge DB snatch, DB hang power clean, DB S2OH, DB deadlift og flere, og metcons på 40, 50 og 60 minutter. Øvelsene skrives på engelsk.'],
   [161, 'Sammenlign metcons', 'De fem siste metconene du lager, blir liggende under «Lag en metcon» til du bruker eller fjerner dem.'],
   [158, 'Lag en metcon', 'Velg øvelser, format og tid, eller få en tilfeldig. Metcons som tas i bruk, havner i Øktbank, så alle kan bruke dem. Du må være logget inn for å lage nye.']
 ];
@@ -6533,39 +6547,48 @@ function pickWod(w){
    og å lage en ny med Claude gjennom Edge-funksjonen «metcon». Nøkkelen ligger bare i funksjonen.
    Funksjonen får valgene og navnene på øvelsene i de tre siste metconene, ikke navn, logg eller helseopplysninger.
    Øvelsene er de vanligste i Max Metcon, lag-WOD og Basic. more: ligger bak «Vis flere øvelser».
+   «Manualer» gjelder bare linjer med DB, og «Stang» bare linjer uten DB og KB, se lmExOf.
    Lista står også i supabase/functions/metcon/prompt.ts. En test passer på at de er like. */
 const LM_EX = [
-  ['Roing', 'Kondisjon', /\brow(ing|s)?\b(?! ?over)|\bro\b|roing|romaskin/],
+  ['Row', 'Kondisjon', /\brow(ing|s)?\b(?! ?over)|\bro\b|roing|romaskin/],
   ['SkiErg', 'Kondisjon', /\bski(erg)?\b/],
-  ['Sykkel', 'Kondisjon', /bike\b|assault|sykkel/],
-  ['Løp', 'Kondisjon', /\brun(ning)?\b|\bløp(e|ing)?\b|shuttle/],
-  ['Hoppetau', 'Kondisjon', /\bdus?\b|dou?b?le ?-?unders?|single ?-?unders?|\bsu\b|jump ?rope|hoppetau/],
+  ['Bike', 'Kondisjon', /bike\b|assault|sykkel/],
+  ['Run', 'Kondisjon', /\brun(ning)?\b|\bløp(e|ing)?\b|shuttle/],
+  ['Double unders', 'Kondisjon', /\bdus?\b|dou?b?le ?-?unders?|single ?-?unders?|\bsu\b|jump ?rope|hoppetau/],
   ['Burpees', 'Kropp', /burpee/],
-  ['Boks', 'Kropp', /\bbox|\bboks|step[ -]?(ups?|overs?)\b/],
+  ['Box jumps', 'Kropp', /\bbox|\bboks|step[ -]?(ups?|overs?)\b/],
   ['Pull-ups', 'Kropp', /pull ?-?ups?|chest ?-?to ?-?b|\bc2b/],
   ['Toes to bar', 'Kropp', /toes ?-?to|t2b|ttb|knee ?-?(raise|to)|knees ?-?to/],
-  ['Pushups', 'Kropp', /push ?-?ups?|hand ?-?release|armhev/],
-  ['Situps', 'Kropp', /sit ?-?ups?|v ?-?ups?|\bghd/],
-  ['Wall walk', 'Kropp', /wall ?-?walk/],
-  ['Utfall', 'Kropp', /lunge|utfall/],
-  ['Knebøy uten vekt', 'Kropp', /air ?-?squats?|jumping squats?|knebøy uten vekt/, 1],
-  ['Wallballs', 'Vekter', /wall ?-?balls?|\bwbs?\b/],
-  ['Kettlebellsving', 'Vekter', /swing|sving/],
-  ['Manualrykk', 'Vekter', /(db|dumb+ell?s?|manual\w*)[^\n]{0,18}snatch|snatch[^\n]{0,14}\b(db|dumb)|\balt\w*\.? (hang )?snatch|manualrykk/],
-  ['Clean', 'Vekter', /\bcleans?\b|frivend/],
-  ['Press og jerk', 'Vekter', /(push|shoulder|strict) ?-?press|\bjerks?\b|s2oh|shoulder ?-?to ?-?over|\bohp\b/],
-  ['Thruster', 'Vekter', /thru?s?ters?/, 1],
-  ['Devils press', 'Vekter', /devil/, 1],
-  ['Markløft', 'Vekter', /dead ?lift|markløft|\brdl|\bdl\b/, 1],
-  ['Goblet- og frontbøy', 'Vekter', /goblet|front ?-?squats?|frontbøy/, 1],
-  ['Slamball', 'Vekter', /slam/, 1]
+  ['Push-ups', 'Kropp', /push ?-?ups?|hand ?-?release|armhev/],
+  ['Sit-ups', 'Kropp', /sit ?-?ups?|v ?-?ups?|\bghd/],
+  ['Wall walks', 'Kropp', /wall ?-?walk/],
+  ['Lunges', 'Kropp', /lunge|utfall/],
+  ['Air squats', 'Kropp', /air ?-?squats?|jumping squats?|knebøy uten vekt/, 1],
+  ['DB snatch', 'Manualer', /snatch|manualrykk/],
+  ['DB hang power clean', 'Manualer', /\bcleans?\b/],
+  ['DB S2OH', 'Manualer', /(push|shoulder|strict) ?-?press|\bjerks?\b|s2oh|shoulder ?-?to ?-?over/],
+  ['DB deadlift', 'Manualer', /dead ?lift|\brdl|\bdl\b/],
+  ['Devils press', 'Manualer', /devil/],
+  ['DB thruster', 'Manualer', /thru?s?ters?/],
+  ['DB front squat', 'Manualer', /front ?-?squats?/, 1],
+  ['Power clean', 'Stang', /\bcleans?\b|frivend/],
+  ['Power snatch', 'Stang', /snatch(?![ -]?grip)/],
+  ['S2OH', 'Stang', /(push|shoulder|strict) ?-?press|\bjerks?\b|s2oh|shoulder ?-?to ?-?over|\bohp\b/],
+  ['Deadlift', 'Stang', /dead ?lift|markløft|\brdl|\bdl\b/],
+  ['Thruster', 'Stang', /thru?s?ters?/],
+  ['Front squat', 'Stang', /front ?-?squats?|frontbøy/, 1],
+  ['Wall balls', 'KB og ball', /wall ?-?balls?|\bwbs?\b/],
+  ['KB swings', 'KB og ball', /swing|sving/],
+  ['Goblet squat', 'KB og ball', /goblet/, 1],
+  ['Slam balls', 'KB og ball', /slam/, 1]
 ];
-const LM_F = [['', 'Alle'], ['For time', 'For Time'], ['AMRAP', 'AMRAP'], ['EMOM', 'EMOM'], ['Intervaller', 'Intervaller']], LM_T = [10, 15, 20, 30];
+const LM_F = [['', 'Alle'], ['For time', 'For Time'], ['AMRAP', 'AMRAP'], ['EMOM', 'EMOM'], ['Intervaller', 'Intervaller']], LM_T = [10, 15, 20, 30, 40, 50, 60];
 const lmS = () => ui.lm = ui.lm || {f:'', t:30, pick:false, ex:[]};
 // Navnene på øvelsene i en økt. «Erg» uten navn betyr valgfri maskin.
 function lmExOf(x){
-  const t = String(x || '').toLowerCase().replace(/ring ?-?rows?/g, 'pull-ups');
-  const r = LM_EX.filter(e => e[2].test(t)).map(e => e[0]), m = ['Roing', 'SkiErg', 'Sykkel'];
+  const t = String(x || '').toLowerCase().replace(/ring ?-?rows?/g, 'pull-ups'), m = ['Row', 'SkiErg', 'Bike'];
+  const lines = t.split('\n').map(l => [l, /(^|[^a-z]|x)dbs?\b|dumb+ell?|manual|devil|\balt\w*\.? (hang )?snatch/.test(l), /\bkbs?\b|kettle/.test(l)]);
+  const r = LM_EX.filter(e => lines.some(([l, db, kb]) => e[2].test(l) && (e[1] === 'Manualer' ? db : e[1] !== 'Stang' || !db && !kb))).map(e => e[0]);
   return /\berg\b/.test(t) && !r.some(n => m.includes(n)) ? r.concat(m) : r;
 }
 const lmFmt = w => w.f === 'EMOM / intervall' ? (/e\d*mom|every/i.test(w.x) ? 'EMOM' : 'Intervaller') : w.f;
@@ -6573,6 +6596,44 @@ function lmHits(){
   const o = lmS();
   return BK().filter(w => !w.lag && w.m && w.m <= o.t && w.f !== 'Annet' && (!o.f || lmFmt(w) === o.f) &&
     (!o.pick || (has => o.ex.every(n => has.includes(n)))(lmExOf(w.x))));
+}
+/* Gryta som koker mens modellen jobber: utstyret fra de valgte øvelsene spretter opp. Tegnet rundt origo, omtrent 40 bredt. */
+const POT = {
+  db:'<path class="pl" d="M-9 0H9"/><rect class="pa" x="-22" y="-11" width="13" height="22" rx="4"/><rect class="pa" x="9" y="-11" width="13" height="22" rx="4"/>',
+  bar:'<path class="pl" d="M-38 0H38"/><rect class="pa" x="-30" y="-17" width="7" height="34" rx="2"/><rect class="pc" x="-22" y="-12" width="5" height="24" rx="2"/><rect class="pa" x="23" y="-17" width="7" height="34" rx="2"/><rect class="pc" x="17" y="-12" width="5" height="24" rx="2"/>',
+  wb:'<circle class="pc" r="19"/><path d="M-19 0H19M-12 -15Q0 0 -12 15M12 -15Q0 0 12 15" fill="none" stroke="var(--field)" stroke-width="2.5"/>',
+  kb:'<path class="pl" d="M-9 -4L-7 -17Q0 -23 7 -17L9 -4"/><circle class="pa" cy="6" r="14"/>',
+  slam:'<circle class="pd" r="17"/><circle class="pb" r="4"/>',
+  box:'<rect class="pe" x="-20" y="-18" width="40" height="36" rx="3"/><path d="M-6 -7H6" stroke="var(--field)" stroke-width="5" stroke-linecap="round"/>',
+  rope:'<path class="pl" d="M-15 -10C-22 24 22 24 15 -10"/><rect class="pa" x="-18" y="-21" width="6" height="14" rx="3"/><rect class="pa" x="12" y="-21" width="6" height="14" rx="3"/>',
+  row:'<path class="pl" d="M-20 16L8 -8"/><path class="pc" d="M5 -10L17 -21Q25 -20 23 -12L12 -3Z"/>',
+  ski:'<path class="pl" d="M-9 20V-14Q-9 -20 -4 -21M7 20V-14Q7 -20 12 -21"/><path d="M-13 3H-5M3 3H11" stroke="var(--kond)" stroke-width="5"/>',
+  bike:'<circle class="pl" cx="-13" cy="7" r="9"/><circle class="pl" cx="13" cy="7" r="9"/><path class="pl" d="M-13 7L-5 -8H8L13 7M-5 -8L1 7H-13M-8 -13H-2M8 -8L6 -14H12"/>',
+  run:'<path class="pa" d="M-20 -10Q-12 -4 -6 -13L6 -2Q20 0 20 9H-20Z"/><rect class="pb" x="-21" y="9" width="42" height="5" rx="2"/>',
+  rig:'<path class="pl" d="M-9 -22V-2M9 -22V-2"/><circle class="pl" cx="-9" cy="7" r="8"/><circle class="pl" cx="9" cy="7" r="8"/>',
+  wall:'<rect class="pe" x="-20" y="-16" width="40" height="32" rx="2"/><path d="M-20 -5H20M-20 6H20M0 -16V-5M-10 -5V6M10 -5V6M0 6V16" stroke="var(--field)" stroke-width="2"/>',
+  body:'<circle class="pa" cx="0" cy="-17" r="6"/><path class="pl" d="M0 -8V4M-14 -14L0 -6L14 -14M-9 19L0 4L9 19"/>'
+};
+const POT_OF = {Row:'row', SkiErg:'ski', Bike:'bike', Run:'run', 'Double unders':'rope', 'Box jumps':'box', 'Pull-ups':'rig', 'Toes to bar':'rig', 'Wall walks':'wall',
+  'Wall balls':'wb', 'KB swings':'kb', 'Goblet squat':'kb', 'Slam balls':'slam'};
+const potKind = n => { const e = LM_EX.find(x => x[0] === n); return POT_OF[n] || (e[1] === 'Manualer' ? 'db' : e[1] === 'Stang' ? 'bar' : 'body'); };
+function potKinds(){
+  const o = lmS();
+  let k = [...new Set(o.pick ? o.ex.map(potKind) : ['db', 'bar', 'wb', 'box', 'kb', 'rope'])].slice(0, 7);
+  while (k.length < 5) k = k.concat(k);   // minst fem i lufta, så gryta aldri ser tom ut
+  return k.slice(0, 7);
+}
+function vPot(){
+  const k = potKinds(), n = k.length, X = i => 88 + 20 * [0, 4, 2, 6, 1, 5, 3][i];   // de som er i lufta samtidig, får hver sin bane
+  return `<svg class="pot" viewBox="0 0 300 300" aria-hidden="true">
+    ${[108, 136, 164, 192].map((x, i) => `<path class="pf" style="--i:${i}" d="M${x - 11} 300Q${x - 13} 286 ${x} 272Q${x + 13} 286 ${x + 11} 300Z"/>`).join('')}
+    <ellipse class="pd" cx="150" cy="172" rx="96" ry="17"/>
+    ${[95, 128, 160, 196].map((x, i) => `<circle class="pu" style="--i:${i}" cx="${x}" cy="${174 + i % 2 * 5}" r="6"/>`).join('')}
+    ${k.map((c, i) => `<g class="pi" style="--i:${(i * 2.8 / n).toFixed(2)};--a:${X(i)}px;--b:${X(i) + (X(i) < 150 ? 22 : -22)}px;--h:${34 + (i * 29) % 58}px;--r:${(i % 2 ? -1 : 1) * (70 + i * 25)}deg;--s:${120 + (i % 2) * 28}px;--q:${(i % 2 ? -1 : 1) * 15}deg">${POT[c]}</g>`).join('')}
+    <path d="M54 192H38Q30 192 30 200T38 208H54M246 192H262Q270 192 270 200T262 208H246" fill="none" stroke="var(--edge)" stroke-width="7"/>
+    <path d="M54 172A96 17 0 0 0 246 172V236Q246 270 212 270H88Q54 270 54 236Z" fill="var(--press)" stroke="var(--edge)" stroke-width="2"/>
+    <path d="M54 172A96 17 0 0 0 246 172" fill="none" stroke="var(--ink-2)" stroke-width="5" stroke-linecap="round"/>
+  </svg>`;
 }
 // Forslagene dine: de fem siste metconene du har laget, men ikke tatt i bruk. Ligger bare på telefonen.
 const LMD_KEY = 'stanga.forslag';
@@ -6587,7 +6648,7 @@ function vLmd(title, skip){
 function vLag(){
   const o = lmS(), a = ui.lmNew;
   if (ui.lmBusy) return `<button class="link" data-a="lm:stop">‹ Avbryt</button>
-    <header class="head"><h1>Lager en metcon …</h1><p class="eyebrow" role="status">Tar vanligvis under et halvt minutt</p></header>`;
+    <header class="head"><h1>Lager en metcon …</h1><p class="eyebrow" role="status">Tar vanligvis under et halvt minutt</p></header>${vPot()}`;
   if (a) return `<button class="link" data-a="lm:form">‹ Endre valgene</button>
     <header class="head"><p class="eyebrow">Forslag</p><h1>${esc(a.name)}</h1></header>
     <div class="meta">${wodChips(metW(a))}</div>
@@ -6605,9 +6666,9 @@ function vLag(){
     ${vLmd('Forslagene dine')}
     <div class="lm" style="display:contents">
     <section class="box"><span class="lbl">Format</span>${seg('f', LM_F, o.f, 'Format')}</section>
-    <section class="box"><span class="lbl">Tid, opptil</span>${seg('t', LM_T.map(t => [t, t + ' min']), o.t, 'Tid, opptil')}</section>
+    <section class="box"><span class="lbl">Tid, opptil antall minutter</span>${seg('t', LM_T.map(t => [t, t]), o.t, 'Tid, opptil antall minutter')}</section>
     <section class="box"><span class="lbl">Øvelser</span>${seg('pick', [[0, 'Tilfeldig'], [1, 'Velg selv']], +o.pick, 'Øvelser')}
-      ${o.pick ? ['Kondisjon', 'Kropp', 'Vekter'].map(g => `<p class="small muted">${g}</p><div class="exgrid">${LM_EX.map((e, i) => e[1] === g && (!e[3] || o.more || o.ex.includes(e[0]))
+      ${o.pick ? ['Kondisjon', 'Kropp', 'Manualer', 'Stang', 'KB og ball'].map(g => `<p class="small muted">${g}</p><div class="exgrid">${LM_EX.map((e, i) => e[1] === g && (!e[3] || o.more || o.ex.includes(e[0]))
         ? `<button class="tog" data-a="lm:ex:${i}" aria-pressed="${o.ex.includes(e[0])}">${e[0]}</button>` : '').join('')}</div>`).join('') + `<button class="link" data-a="lm:more">${o.more ? 'Vis færre' : 'Vis flere øvelser'}</button>` : ''}</section>
     </div>
     <div class="dock" id="dock">${ui.lmErr ? `<p class="ferr" role="alert">${esc(ui.lmErr)}</p>` : ''}<div class="dock-act col">${
