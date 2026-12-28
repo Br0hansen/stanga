@@ -1013,6 +1013,13 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .mine-form .txt{width:100%;box-sizing:border-box;background:var(--iron);border:1px solid var(--line);border-radius:3px;color:var(--chalk);font:500 16px var(--face);padding:11px 12px}
 .mine-form textarea{font:16px/1.45 var(--face);min-height:180px}
 .mine-form .seg button{font-size:14px}
+/* Lag en metcon */
+.lm .seg{justify-self:stretch;width:100%;box-sizing:border-box}
+.lm .seg button{flex:1 1 0;min-width:max-content;padding:12px 6px;font-size:15px}
+.lm .exgrid{display:flex;flex-wrap:wrap;gap:8px}
+.lm .exgrid .tog{min-height:44px}
+.dock-act.col{display:grid;gap:8px}
+.dock-act.col .btn.ghost{min-height:48px;font-size:16px}
 /* Hjulene: arket kommer opp nederst, raden i midten er valgt */
 .whl-l{font-weight:500}
 .whl-l small{display:block;font-size:12px;font-weight:400}
@@ -1302,7 +1309,7 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 157;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 158;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -6295,8 +6302,7 @@ function loadBank(){
   ui.bankLoading = true; bankErr = false;
   // cache:'no-cache' gjør at service workeren henter fra nettet først, så nye økter i banken kommer med en gang
   fetch('okter.json', {cache:'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json(); })
-    .then(d => { BANK = d.okter; ui.bankLoading = false;
-      if (ui.pendingRand) { const rp = ui.pendingRand; ui.pendingRand = null; showRandom(rp); } else render(); })
+    .then(d => { BANK = d.okter; ui.bankLoading = false; render(); })
     .catch(() => { bankErr = true; ui.bankLoading = false; render(); });
 }
 /* Tilfeldig: solo-WOD, temaøkt eller blant filtrene. Hopper over økter gjort de siste 60 dagene. */
@@ -6304,12 +6310,14 @@ const THEMES = ['ATHX', 'HYROX / X-RACE', 'Max Metcon', 'Basic', 'TriErg', 'EMOM
 const themeLabel = t => t === 'HYROX / X-RACE' ? 'HYROX' : t;
 function poolFor(rp){
   if (rp.kind === 'solo') return BANK.filter(w => w.t === 'WOD' && !w.lag);
+  if (rp.kind === 'lag') return lmHits();
   if (rp.kind === 'theme') return BANK.filter(w => rp.theme ? w.t === rp.theme : THEMES.includes(w.t));
   return bankFilter();
 }
 function poolLabel(rp){
   if (rp.kind === 'solo') return 'Tilfeldig metcon';
   if (rp.kind === 'theme') return 'Tilfeldig temaøkt' + (rp.theme ? ' · ' + themeLabel(rp.theme) : '');
+  if (rp.kind === 'lag') return 'Fra øktbanken, etter valgene dine';
   return 'Tilfeldig blant filtrene';
 }
 function pickRandom(rp){
@@ -6334,7 +6342,19 @@ const LENGTHS = ['Kort (≤12 min)', 'Middels (13–25 min)', 'Lang (26+ min)', 
 const MINE_F = [['AMRAP', 'AMRAP'], ['For time', 'For Time'], ['EMOM / intervall', 'EMOM / intervall'], ['Annet', 'Annet']];
 const mineLen = m => !m ? LENGTHS[3] : m <= 12 ? LENGTHS[0] : m <= 25 ? LENGTHS[1] : LENGTHS[2];
 const mineW = o => ({i:o.i, n:o.n, t:'Egen', f:o.f, m:o.m || null, l:mineLen(o.m), lag:!!o.lag, u:[], x:o.x, c:0, s:null, ck:o.ck || null, mine:true});
-const BK = () => (S.mine || []).map(mineW).concat(BANK || []);
+/* Metcons laget med «Lag en ny» og tatt i bruk: ligger i Supabase og er felles for alle som bruker appen.
+   Kopien på telefonen gjør at de også virker uten nett. own = du kan slette den. */
+const MET_KEY = 'stanga.metcons';
+let MET = (() => { try { return JSON.parse(localStorage.getItem(MET_KEY)) || []; } catch(e) { return []; } })(), metAt = 0;
+const metW = o => ({i:'m' + o.id, n:o.name, t:'Laget i Stanga', f:/^(EMOM|Intervaller)$/.test(o.format) ? 'EMOM / intervall' : o.format, m:o.minutes, l:mineLen(o.minutes),
+  lag:false, u:[], x:o.body, e:o.note || '', c:0, s:null, shared:true, own:!!o.own});
+const metStore = () => { try { localStorage.setItem(MET_KEY, JSON.stringify(MET)); } catch(e) {} };
+async function loadMet(){
+  if (Date.now() - metAt < 60e3) return;
+  metAt = Date.now();
+  try { MET = (await rpc('metcons_shared', {})) || []; metStore(); if (ui.bank && !isTyping()) bankRender(); } catch(e) { metAt = 0; }
+}
+const BK = () => (S.mine || []).map(mineW).concat(MET.map(metW), BANK || []);
 const bankGet = id => BK().find(w => w.i === id);
 // Formatet ut fra teksten, når du lagrer det du skrev i Fri økt
 const fmtGuess = x => /amrap/i.test(x) ? 'AMRAP' : /\be\d*mom\b|tabata|intervall|\d\s*[x×]\s*\d/i.test(x) ? 'EMOM / intervall' : /for (time|tid)|\brft\b/i.test(x) ? 'For time' : 'Annet';
@@ -6398,12 +6418,12 @@ function prevResults(id){
 function vWod(w){
   if (!w) { ui.wod = null; return vBank(); }
   const fav = (S.fav || []).includes(w.i);
-  return `<button class="link" data-a="wodback">‹ Øktbanken</button>
+  return `<button class="link" data-a="wodback">‹ ${ui.lag ? 'Endre valgene' : 'Øktbanken'}</button>
     ${ui.wodRand && ui.randPool ? `<p class="randlbl">${esc(poolLabel(ui.randPool))}</p>` : ''}
     <header class="head"><p class="eyebrow">${w.mine ? 'Egen metcon' : esc(w.t)}${w.c > 1 ? ` · kjørt ${w.c} ganger` : ''}${w.s ? ` · sist ${esc(w.s.split('-').reverse().join('.'))}` : ''}</p>
       <h1>${esc(wodTitle(w))}</h1></header>
     <div class="meta">${wodChips(w)}${w.u.map(u => `<span class="pill">${esc(u)}</span>`).join('')}</div>
-    <section class="box"><pre class="wodtxt">${esc(w.x)}</pre></section>
+    <section class="box"><pre class="wodtxt">${esc(w.x)}</pre>${w.e ? `<p class="small muted">${esc(w.e)}</p>` : ''}</section>
     ${prevResults(w.i)}
     <div class="row">
       <button class="btn" data-a="wodpick:${w.i}">Velg denne økta</button>
@@ -6411,7 +6431,9 @@ function vWod(w){
     </div>
     ${w.mine ? `<div class="row"><button class="btn ghost" data-a="mineedit:${w.i}">Endre</button>
       <button class="btn danger" data-a="minedel:${w.i}">${ui.confirm === 'minedel:' + w.i ? 'Trykk igjen for å slette' : 'Slett'}</button></div>` : ''}
-    ${ui.wodRand ? `<button class="link" data-a="wodrand">↻ Gi meg en annen</button>` : ''}`;
+    ${w.own ? `<div class="row"><button class="btn danger" data-a="metdel:${w.i}">${ui.confirm === 'metdel:' + w.i ? 'Trykk igjen for å slette for alle' : 'Slett'}</button></div>` : ''}
+    ${ui.wodRand ? `<button class="link" data-a="wodrand">↻ Gi meg en annen</button>` : ''}
+    ${ui.lag && auth ? `<button class="btn ghost" data-a="lm:new">Lag en ny i stedet</button>` : ''}`;
 }
 function vBank(){
   const back = `<button class="link" data-a="bankclose">‹ ${ui.bankFor === 'session' ? 'Tilbake til økta' : 'Tilbake'}</button>`;
@@ -6423,6 +6445,7 @@ function vBank(){
       ${bankErr ? '<button class="btn ghost" data-a="bankretry">Prøv igjen</button>' : ''}`;
   }
   if (ui.wod) return vWod(bankGet(ui.wod));
+  if (ui.lag) return vLag();
   const f = ui.bf;
   const sel = (k, label, vals) => `<select data-bf="${k}" aria-label="${label}"><option value="">${label}</option>${vals.map(v => `<option${f[k] === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   const uq = a => [...new Set(a)].sort();
@@ -6470,16 +6493,118 @@ function quickPick(ctx, clock = true){
   if (ctx === 'session') return `<div class="quick3">
       <button class="btn ghost" data-a="wodown">Skriv inn</button>
       <button class="btn ghost" data-a="bank:session">Øktbank</button>
-      <button class="btn ghost" data-a="qr:session">Tilfeldig</button></div>`;
+      <button class="btn ghost" data-a="qr:session">Lag en metcon</button></div>`;
   return `<div class="row quick2">
-      <button class="btn ghost" data-a="qr:${ctx}">Gi meg en metcon</button>
+      <button class="btn ghost" data-a="qr:${ctx}">Lag en metcon</button>
       <button class="btn ghost" data-a="bank:${ctx}">Øktbank</button>
       ${clock ? `<button class="btn ghost" data-a="ck:open:${ctx}">${clockSVG}Klokke</button>` : ''}</div>`;
 }
 function openBank(forWhat){
-  ui.bank = true; ui.bankFor = forWhat; ui.wod = null; ui.wodRand = false; ui.bankN = 30; ui.mineEdit = null;
+  ui.bank = true; ui.bankFor = forWhat; ui.wod = null; ui.wodRand = false; ui.bankN = 30; ui.mineEdit = null; ui.lag = false;
   ui.bf = ui.bf || {};
+  loadMet();
   render(); toTop();
+}
+
+// Økta blir dagens metcon, i økta, i fri økt eller i en time i Sammen
+function pickWod(w){
+  if (!w) return;
+  const pick = {id:w.i, navn:wodTitle(w), tekst:w.x, resultat:''};
+  const guess = {type: mcGuess(w.x + ' ' + (w.n || '')), min: w.m || ''};   // forslag, kan endres
+  // Vennene har ikke dine egne metcons, og kanskje ikke de nyeste delte, så de går til timen som tekst
+  if (ui.bankFor === 'sx' && ui.sxForm) { if (w.mine || w.shared) { ui.sxForm.wk = 'text'; ui.sxForm.text = (wodTitle(w) + '\n' + w.x).slice(0, 300); } else { ui.sxForm.wk = 'bank'; ui.sxForm.ref = w.i; } }
+  // pick: valgt i økta, så den kan byttes. Minuttene planen fylte inn (auto), viker for forslaget fra økta.
+  else if (ui.bankFor === 'session' && S.draft) { S.draft.wod = Object.assign(pick, {pick: 1}); S.draft.metcon = true; S.draft.mc = Object.assign(guess, S.draft.mc && S.draft.mc.min && !S.draft.mc.auto ? S.draft.mc : {}); save(); }
+  else { ui.free = true; ui.freeWod = pick; ui.freeMc = true; ui.freeMcData = Object.assign(guess, ui.freeMcData && ui.freeMcData.min ? ui.freeMcData : {}); }
+  ui.bank = false; ui.lag = false; ui.wod = null; ui.wodRand = false; render(); toTop(); toast(ui.bankFor === 'sx' ? 'Metcon lagt til timen' : 'Metcon valgt');
+}
+
+/* ---------- Lag en metcon ----------
+   Valgene (format, tid og øvelser) brukes til to ting: å finne en økt i øktbanken, som er gratis og virker uten nett,
+   og å lage en ny med Claude gjennom Edge-funksjonen «metcon». Nøkkelen ligger bare i funksjonen.
+   Funksjonen får valgene og navnene på øvelsene i de tre siste metconene, ikke navn, logg eller helseopplysninger.
+   Øvelsene er de vanligste i Max Metcon, lag-WOD og Basic. more: ligger bak «Vis flere øvelser».
+   Lista står også i supabase/functions/metcon/prompt.ts. En test passer på at de er like. */
+const LM_EX = [
+  ['Roing', 'Kondisjon', /\brow(ing|s)?\b(?! ?over)|\bro\b|roing|romaskin/],
+  ['SkiErg', 'Kondisjon', /\bski(erg)?\b/],
+  ['Sykkel', 'Kondisjon', /bike\b|assault|sykkel/],
+  ['Løp', 'Kondisjon', /\brun(ning)?\b|\bløp(e|ing)?\b|shuttle/],
+  ['Hoppetau', 'Kondisjon', /\bdus?\b|dou?b?le ?-?unders?|single ?-?unders?|\bsu\b|jump ?rope|hoppetau/],
+  ['Burpees', 'Kropp', /burpee/],
+  ['Boks', 'Kropp', /\bbox|\bboks|step[ -]?(ups?|overs?)\b/],
+  ['Pull-ups', 'Kropp', /pull ?-?ups?|chest ?-?to ?-?b|\bc2b/],
+  ['Toes to bar', 'Kropp', /toes ?-?to|t2b|ttb|knee ?-?(raise|to)|knees ?-?to/],
+  ['Pushups', 'Kropp', /push ?-?ups?|hand ?-?release|armhev/],
+  ['Situps', 'Kropp', /sit ?-?ups?|v ?-?ups?|\bghd/],
+  ['Wall walk', 'Kropp', /wall ?-?walk/],
+  ['Utfall', 'Kropp', /lunge|utfall/],
+  ['Knebøy uten vekt', 'Kropp', /air ?-?squats?|jumping squats?|knebøy uten vekt/, 1],
+  ['Wallballs', 'Vekter', /wall ?-?balls?|\bwbs?\b/],
+  ['Kettlebellsving', 'Vekter', /swing|sving/],
+  ['Manualrykk', 'Vekter', /(db|dumb+ell?s?|manual\w*)[^\n]{0,18}snatch|snatch[^\n]{0,14}\b(db|dumb)|\balt\w*\.? (hang )?snatch|manualrykk/],
+  ['Clean', 'Vekter', /\bcleans?\b|frivend/],
+  ['Press og jerk', 'Vekter', /(push|shoulder|strict) ?-?press|\bjerks?\b|s2oh|shoulder ?-?to ?-?over|\bohp\b/],
+  ['Thruster', 'Vekter', /thru?s?ters?/, 1],
+  ['Devils press', 'Vekter', /devil/, 1],
+  ['Markløft', 'Vekter', /dead ?lift|markløft|\brdl|\bdl\b/, 1],
+  ['Goblet- og frontbøy', 'Vekter', /goblet|front ?-?squats?|frontbøy/, 1],
+  ['Slamball', 'Vekter', /slam/, 1]
+];
+const LM_F = [['', 'Alle'], ['For time', 'For Time'], ['AMRAP', 'AMRAP'], ['EMOM', 'EMOM'], ['Intervaller', 'Intervaller']], LM_T = [10, 15, 20, 30];
+const lmS = () => ui.lm = ui.lm || {f:'', t:30, pick:false, ex:[]};
+// Navnene på øvelsene i en økt. «Erg» uten navn betyr valgfri maskin.
+function lmExOf(x){
+  const t = String(x || '').toLowerCase().replace(/ring ?-?rows?/g, 'pull-ups');
+  const r = LM_EX.filter(e => e[2].test(t)).map(e => e[0]), m = ['Roing', 'SkiErg', 'Sykkel'];
+  return /\berg\b/.test(t) && !r.some(n => m.includes(n)) ? r.concat(m) : r;
+}
+const lmFmt = w => w.f === 'EMOM / intervall' ? (/e\d*mom|every/i.test(w.x) ? 'EMOM' : 'Intervaller') : w.f;
+function lmHits(){
+  const o = lmS();
+  return BK().filter(w => !w.lag && w.m && w.m <= o.t && w.f !== 'Annet' && (!o.f || lmFmt(w) === o.f) &&
+    (!o.pick || (has => o.ex.every(n => has.includes(n)))(lmExOf(w.x))));
+}
+function vLag(){
+  const o = lmS(), a = ui.lmNew;
+  if (ui.lmBusy) return `<button class="link" data-a="lm:stop">‹ Avbryt</button>
+    <header class="head"><h1>Lager en metcon …</h1><p class="eyebrow" role="status">Tar vanligvis under et halvt minutt</p></header>`;
+  if (a) return `<button class="link" data-a="lm:form">‹ Endre valgene</button>
+    <header class="head"><p class="eyebrow">Ny metcon</p><h1>${esc(a.name)}</h1></header>
+    <div class="meta">${wodChips(metW(a))}</div>
+    <section class="box"><pre class="wodtxt">${esc(a.body)}</pre>${a.note ? `<p class="small muted">${esc(a.note)}</p>` : ''}</section>
+    <p class="small muted">Bruker du den, legges den i øktbanken for alle, uten navnet ditt.</p>
+    <div class="dock" id="dock"><div class="dock-act col"><button class="btn" data-a="lm:use">Bruk denne</button><button class="btn ghost" data-a="lm:new">Lag en annen</button></div></div>`;
+  const n = lmHits().length, need = o.pick && !o.ex.length;
+  const seg = (k, list, cur, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-a="lm:${k}:${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
+  const make = cls => auth ? `<button class="btn ${cls}" data-a="lm:new">Lag en ny</button>`
+    : `<p class="dock-note">Logg inn under <button class="link" data-a="tab:together">Sammen</button> for å lage en ny.</p>`;
+  return `<button class="link" data-a="bankclose">‹ ${ui.bankFor === 'session' ? 'Tilbake til økta' : 'Tilbake'}</button>
+    <header class="head"><h1>Lag en metcon</h1></header>
+    <div class="lm" style="display:contents">
+    <section class="box"><span class="lbl">Format</span>${seg('f', LM_F, o.f, 'Format')}</section>
+    <section class="box"><span class="lbl">Tid, opptil</span>${seg('t', LM_T.map(t => [t, t + ' min']), o.t, 'Tid, opptil')}</section>
+    <section class="box"><span class="lbl">Øvelser</span>${seg('pick', [[0, 'Tilfeldig'], [1, 'Velg selv']], +o.pick, 'Øvelser')}
+      ${o.pick ? ['Kondisjon', 'Kropp', 'Vekter'].map(g => `<p class="small muted">${g}</p><div class="exgrid">${LM_EX.map((e, i) => e[1] === g && (!e[3] || o.more || o.ex.includes(e[0]))
+        ? `<button class="tog" data-a="lm:ex:${i}" aria-pressed="${o.ex.includes(e[0])}">${e[0]}</button>` : '').join('')}</div>`).join('') + `<button class="link" data-a="lm:more">${o.more ? 'Vis færre' : 'Vis flere øvelser'}</button>` : ''}</section>
+    </div>
+    <div class="dock" id="dock">${ui.lmErr ? `<p class="ferr" role="alert">${esc(ui.lmErr)}</p>` : ''}<div class="dock-act col">${
+      !BANK && !bankErr ? '<button class="btn" disabled>Laster øktbanken …</button>'
+      : need ? '<button class="btn" disabled>Velg minst én øvelse</button>'
+      : n ? `<button class="btn" data-a="lm:find"><span>Finn i øktbanken</span><small>${n === 1 ? '1 økt passer' : n + ' økter passer'}</small></button>${make('ghost')}`
+      : `<p class="dock-note">Ingen økter i banken passer.</p>${make('')}`}</div></div>`;
+}
+let lmRun = 0;   // et svar som kommer etter «Avbryt», brukes ikke
+async function lmMake(){
+  const o = lmS(), run = ++lmRun;
+  ui.wod = null; ui.lmNew = null; ui.lmErr = ''; ui.lmBusy = true; render(); toTop();
+  const recent = [...new Set(S.history.filter(h => h.wod && h.wod.tekst).slice(0, 3).flatMap(h => lmExOf(h.wod.tekst)))];
+  let a = null, err = '';
+  try { a = await sbFetch('/functions/v1/metcon', {method:'POST', body:{format:o.f, minutes:o.t, exercises:o.pick ? o.ex : [], recent}}); }
+  catch(e) { err = /^metcon_/.test(e.code || '') ? e.message : 'Fikk ikke laget en metcon. Prøv igjen, eller finn en i øktbanken.'; }
+  if (run !== lmRun) return;
+  ui.lmBusy = false; ui.lmNew = a; ui.lmErr = err;
+  if (ui.bank && ui.lag) { render(); toTop(); }
 }
 
 /* ---------- Metcon-belastning ----------
@@ -8573,8 +8698,9 @@ function ckParse(text, f, m){
   if (!b.length) {
     let x;
     if (/tabata/.test(low)) b.push({t:'int', work:20, rest:10, n:8});
-    else if ((x = low.match(/(\d{1,3})\s*s\w*\s*(?:on|arbeid|jobb)\s*[\/,]?\s*(\d{1,3})\s*s\w*\s*(?:off|pause|hvile)/))) {
-      const r = low.match(/(\d{1,2})\s*(?:runder|rounds|x\b|×)/); b.push({t:'int', work:n(x[1]), rest:n(x[2]), n: r ? n(r[1]) : 8});
+    else if ((x = low.match(/(\d{1,3})\s*(s|min)\w*\s*(?:on|arbeid|jobb)\s*[\/,]?\s*(\d{1,3})\s*(s|min)\w*\s*(?:off|pause|hvile)/))) {
+      const r = low.match(/(\d{1,2})\s*(?:runder|rounds|sets?\b|sett\b|intervals?\b)/) || low.match(/(?:off|pause|hvile)\s*[x×]\s*(\d{1,2})/) || low.match(/(\d{1,2})\s*(?:x\b|×)/), sec = (v, u) => n(v) * (u === 'min' ? 60 : 1);
+      b.push({t:'int', work: sec(x[1], x[2]), rest: sec(x[3], x[4]), n: r ? n(r[1]) : 8});
     }
     else if (f === 'EMOM / intervall' && (x = low.match(/(\d{1,2})(?:\s*[–-]\s*(\d{1,2}))?\s*(?:[x×]\s*\S|runder\b|rounds\b|drag\b)/))) {
       const p = low.match(/(\d{1,3})\s*(s\b|sek\w*|min\w*)\s*(?:\w+\s+){0,2}(?:pause|hvile|rest|mellom)|(?:pause|hvile|rest)\s*:?\s*(\d{1,2})\s*(s\b|sek\w*|min\w*)?/);
@@ -10851,7 +10977,7 @@ document.addEventListener('click', ev => {
     }
     case 'progf': ui.progF = r[0] || ''; render(); break;
     case 'bank': openBank(r[0]); break;
-    case 'bankclose': ui.bank = false; ui.wod = null; render(); toTop(); break;
+    case 'bankclose': ui.bank = false; ui.lag = false; ui.wod = null; render(); toTop(); break;
     case 'bankretry': loadBank(); render(); break;
     case 'bankmore': ui.bankN = (ui.bankN || 30) + 30; $('#bankList').innerHTML = bankListHTML(); break;
     case 'bfl': ui.bf.lag = r[0] || ''; ui.bankN = 30; bankRender(); break;
@@ -10895,9 +11021,32 @@ document.addEventListener('click', ev => {
       const rp = r[0] === 'theme' ? {kind:'theme', theme: r[1] === 'all' ? null : THEMES[+r[1]]} : {kind: r[0] === 'auto' ? (bfAny() ? 'filter' : 'solo') : r[0]};
       showRandom(rp); break;
     }
-    case 'qr': {
-      openBank(r[0]);
-      if (BANK) showRandom({kind:'solo'}); else ui.pendingRand = {kind:'solo'};
+    case 'qr': openBank(r[0]); ui.lag = true; ui.lmNew = null; ui.lmErr = ''; if (!BANK) loadBank(); render(); break;
+    case 'lm': {
+      const o = lmS(), [c, v] = r;
+      if (c === 'find') { showRandom({kind:'lag'}); break; }
+      if (c === 'new') { lmMake(); break; }
+      if (c === 'use') {
+        const a = ui.lmNew; if (!a) break;
+        MET = [Object.assign({own:true}, a)].concat(MET); metStore(); ui.lmNew = null;
+        rpc('metcon_share', {mid: a.id}).catch(() => toast('Metconen er valgt, men ble ikke lagt i øktbanken for alle'));
+        pickWod(metW(a)); break;
+      }
+      if (c === 'stop') { lmRun++; ui.lmBusy = false; }
+      else if (c === 'form') ui.lmNew = null;
+      else if (c === 'f') o.f = v;
+      else if (c === 't') o.t = +v;
+      else if (c === 'pick') o.pick = v === '1';
+      else if (c === 'more') o.more = !o.more;
+      else if (c === 'ex') { const n = LM_EX[+v][0], k = o.ex.indexOf(n); if (k > -1) o.ex.splice(k, 1); else o.ex.push(n); }
+      ui.lmErr = ''; render(); break;
+    }
+    case 'metdel': {
+      if (ui.confirm !== 'metdel:' + r[0]) { ui.confirm = 'metdel:' + r[0]; render(); break; }
+      ui.confirm = null;
+      rpc('metcon_delete', {mid: r[0].slice(1)}).then(() => {
+        MET = MET.filter(x => 'm' + x.id !== r[0]); metStore(); ui.wod = null; render(); toTop(); toast('Metconen er slettet');
+      }, () => { render(); toast('Fikk ikke slettet metconen. Prøv igjen.'); });
       break;
     }
     case 'fav': {
@@ -10905,18 +11054,7 @@ document.addEventListener('click', ev => {
       if (k > -1) S.fav.splice(k, 1); else S.fav.push(r[0]);
       save(); render(); break;
     }
-    case 'wodpick': {
-      const w = bankGet(r[0]); if (!w) break;
-      const pick = {id:w.i, navn:wodTitle(w), tekst:w.x, resultat:''};
-      const guess = {type: mcGuess(w.x + ' ' + (w.n || '')), min: w.m || ''};   // forslag, kan endres
-      // Vennene har ikke dine egne metcons, så de går til timen som tekst
-      if (ui.bankFor === 'sx' && ui.sxForm) { if (w.mine) { ui.sxForm.wk = 'text'; ui.sxForm.text = (wodTitle(w) + '\n' + w.x).slice(0, 300); } else { ui.sxForm.wk = 'bank'; ui.sxForm.ref = w.i; } }
-      // pick: valgt i økta, så den kan byttes. Minuttene planen fylte inn (auto), viker for forslaget fra økta.
-      else if (ui.bankFor === 'session' && S.draft) { S.draft.wod = Object.assign(pick, {pick: 1}); S.draft.metcon = true; S.draft.mc = Object.assign(guess, S.draft.mc && S.draft.mc.min && !S.draft.mc.auto ? S.draft.mc : {}); save(); }
-      else { ui.free = true; ui.freeWod = pick; ui.freeMc = true; ui.freeMcData = Object.assign(guess, ui.freeMcData && ui.freeMcData.min ? ui.freeMcData : {}); }
-      ui.bank = false; ui.wod = null; ui.wodRand = false; render(); toTop(); toast(ui.bankFor === 'sx' ? 'Metcon lagt til timen' : 'Metcon valgt');
-      break;
-    }
+    case 'wodpick': pickWod(bankGet(r[0])); break;
     case 'pp': {
       const set = S.settings.pete, [cmd, arg] = r;
       if (cmd === 'mach') {

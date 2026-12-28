@@ -172,7 +172,7 @@ En egen fane der du legger ut når du skal trene, og vennene dine kan bli med. K
 - **Aktiv nå og Trener nå:** Mens en venn har Sammen åpen på skjermen, har vennen en grønn prikk på bildet sitt, og under Venner står «Aktiv nå». Har vennen en økt i gang, fra første avkryssede sett (også oppvarming) til økta er ferdig, hoppet over eller slettet, står det en manual som løftes i hjørnet av bildet, og «Trener nå». Manualen vinner over prikken, og står stille hvis telefonen har redusert bevegelse. Appen sier fra omtrent hvert minutt mens Sammen er åpen, og sier fra når du går ut av Sammen eller legger bort appen. Du regnes som aktiv i to minutter etter siste gang. Trener nå fornyes hvert 20. minutt mens du krysser av, og serveren glemmer det to timer etter siste gang, i tilfelle en økt blir liggende. Vennene ser bare status nå, aldri når du var der sist eller hva du trener. Ikke-venner ser ingenting. Bryteren **Vis vennene når jeg er i Sammen eller trener** under Innstillinger er på fra start, gjelder alle telefonene dine, og når den er av, lagres ingenting.
 - **Chat:** Øverst i Sammen velger du **Oversikt**, **Chat** eller **Venner**. Under Chat kan du skrive til én venn eller lage en gruppe med venner. Alle i en gruppe kan legge til vennene sine, og de nye ser hele samtalen. Hver time har sin egen chat for eieren og alle som er påmeldt, og den finnes også som knapp på timen. «‹ Chat» og navnet på samtalen står fast øverst, og skrivefeltet står fast nederst, så du kommer tilbake uten å rulle helt opp. Det gjelder også med tastaturet oppe: da krymper appen til den synlige delen over tastaturet (`visualViewport`), og fanene skjules så lenge du skriver. Nye meldinger hentes hvert fjerde sekund mens samtalen er åpen. Bare de som er med i en samtale, kan lese den.
 - **Varsler:** Slå på under **Innstillinger** eller fra kortet under timene i Sammen. Da får du pushvarsel når noen blir med på eller foreslår tid på timene dine, når noen skriver i en samtale du er med i, når noen vil legge deg til som venn, og når noen godtar forespørselen din. Et trykk på varselet åpner timen, samtalen eller Venner. Fra en samtale får du ett varsel til du har lest den, uansett hvor mange meldinger som kommer. Har du samtalen åpen på skjermen, kommer det ikke varsel fra den. Ikonet på Hjem-skjermen viser samme tall som Sammen-fanen. Mens appen er lukket, følger tallet med varselet: samtaler med uleste meldinger, nye påmeldinger og forslag, venneforespørsler du ikke har svart på og nye venner. Merker kan slås av i Innstillinger → Varslinger → Stanga. Hver telefon slår det på selv. På iPhone virker det bare når appen er åpnet fra Hjem-skjermen (iOS 16.4 eller nyere). Samme varsel fra samme person sendes høyst én gang per ti minutter. Når du logger ut, slås varslene av på telefonen.
-- **Bare dette lagres i skyen** (Supabase, EU): e-post, brukernavn, navn, venner, timer, påmeldinger, forslag, chatmeldinger, programmer du deler med venner og adressen for varsler hvis du har slått dem på. Treningsloggen blir på telefonen, med mindre du slår på skybackup (se under). Under **Innstillinger** kan du logge ut eller slette kontoen.
+- **Bare dette lagres i skyen** (Supabase, EU): e-post, brukernavn, navn, venner, timer, påmeldinger, forslag, chatmeldinger, programmer du deler med venner, metcons laget med «Lag en ny» og adressen for varsler hvis du har slått dem på. Treningsloggen blir på telefonen, med mindre du slår på skybackup (se under). Under **Innstillinger** kan du logge ut eller slette kontoen.
 - **Tilgang:** Reglene i databasen sørger for at bare venner ser timene dine. SQL-en ligger i `supabase/migrations/`.
 
 **Oppsett i Supabase (gjort):** *Confirm email* er slått av under *Authentication → Sign In / Providers*. E-post sendes gjennom Brevo (*Authentication → Emails → SMTP Settings*, `smtp-relay.brevo.com`, port 587), og malen *Reset password* er på norsk med `{{ .Token }}`. Avsender er foreløpig en gmail-adresse, som Brevo ikke anbefaler. Med eget domene kommer e-postene sikrere fram. *Site URL* er `https://br0hansen.github.io/stanga/`. Gratisprosjekter settes på pause etter en uke uten bruk og må da startes igjen i dashbordet.
@@ -348,6 +348,16 @@ Prioritering etter plasseringer på leaderboardet er ikke bygd ennå, fordi det 
 
 Lista viser de seks første linjene av hver metcon. Trykk på en økt for å lese hele, velge den, se tidligere resultater eller merke den som favoritt.
 
+## Lag en metcon
+
+Knappen **Lag en metcon** i økta, i Fri økt og på startskjermen åpner tre valg: format, tid opptil (10, 15, 20 eller 30 min) og øvelser (tilfeldig, eller de du velger). Øvelsene er de vanligste i Max Metcon, lag-WOD og Basic.
+
+- **Finn i øktbanken** trekker blant øktene for én som passer valgene. Gratis, uten konto og uten nett.
+- **Lag en ny** lager en metcon med Claude Opus 5.6. Krever konto. **Bruk denne** legger den i øktbanken for alle som bruker appen, med typen «Laget i Stanga» og uten navnet på den som laget den. Den som laget den kan slette den, og det kan også brukerne i `private.admins`.
+- **Grenser:** 5 nye per person per dag og 300 til sammen per måned. De står i `metcon_reserve` i databasen.
+- **Dette sendes til Anthropic:** valgene og navnene på øvelsene i de tre siste metconene. Ikke navn, e-post, logg eller helseopplysninger.
+- **Oppsett:** Edge-funksjonen `metcon` trenger hemmeligheten `ANTHROPIC_API_KEY` (Supabase → Edge Functions → Secrets). Nøkkelen skal aldri ligge i appen eller i dette repoet. Uten den virker øktbanken som før.
+
 ## Metcon-klokke
 
 Én klokke for **For Time**, **AMRAP**, **EMOM** og **Intervaller**.
@@ -400,6 +410,7 @@ Når du slår på «Logg en metcon jeg tok», velger en økt fra øktbanken elle
 | `sw.js` | Service worker: lagrer filene så appen virker uten nett. Svar fra Supabase lagres aldri. |
 | `supabase/migrations/` | Databasen for Sammen og skybackup: tabeller, tilgangsregler og funksjoner |
 | `supabase/functions/push/` | Edge-funksjonen som sender pushvarsler fra utboksen i databasen |
+| `supabase/functions/metcon/` | Edge-funksjonen som lager metcons med Claude. Instruksjonen til modellen står i `prompt.ts` |
 | `okter.json` | Øktbanken: metcons fra Functional Fitness Sarpsborg og ATHX-øktene |
 | `docs/superpowers/specs/` | Designdokumentet for Sammen, treningsplanen for ATHX, og trendanalysen og UX-analysen som grunnlag for redesign |
 | `icon-*.png` | Ikoner til hjemskjermen |
