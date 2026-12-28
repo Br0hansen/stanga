@@ -34,7 +34,7 @@ Slik skriver du teksten i «body». En klokke i appen leser den, så første lin
 - AMRAP: «20 min AMRAP»
 - EMOM: «EMOM 24 min», eller «E2MOM 24 min» når hver stasjon varer to minutter. Stasjonene står som «1: …», «2: …».
 - Intervaller: «5 runder: 4 min arbeid, 1 min pause», eller sekunder: «10 runder: 40 s arbeid, 20 s pause»
-Deretter én øvelse per linje med antall først, for eksempel «15 wall balls @ 9/6 kg» (menn/kvinner), «10 DB snatch @ 22,5/15 kg», «12 DB hang power clean @ 2x22,5/15 kg» eller «400 m row». Skriv øvelsene på engelsk med navnene fra lista, også i «note». Resten er på norsk. Ingen Markdown.
+Deretter én øvelse per linje med antall først, for eksempel «15 wall balls @ 9/6 kg» (menn/kvinner), «10 DB snatch @ 22,5/15 kg», «12 DB hang power clean @ 2x22,5/15 kg», «15 box jumps @ 24/20"» eller «400 m row». Bokshøyde står alltid i inches, aldri i cm. Skriv øvelsene på engelsk med navnene fra lista, også i «note». Resten er på norsk. Ingen Markdown.
 
 «name» er et kort norsk navn, høyst fire ord. «minutes» er hele tida, med pauser og tak. «exercises» er øvelsene du har brukt.
 «note» er forventet resultat og én setning om fart, høyst 200 tegn.`;
