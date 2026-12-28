@@ -19,7 +19,7 @@ async function rest(path: string, method: string, body: unknown){
 }
 const stop = (status: number, code: string, message: string) => Response.json({code: 'metcon_' + code, message}, {status, headers: CORS});
 const LIMIT: Record<string, string> = {
-  day: 'Du har laget fem metcons i dag. Finn en i øktbanken, eller lag en ny i morgen.',
+  day: 'Du har brukt opp dagens metcons. Finn en i øktbanken, eller lag en ny i morgen.',
   month: 'Månedens metcons er brukt opp. Øktbanken virker som før.',
   profile: 'Velg et brukernavn under Sammen først.'
 };
