@@ -34,6 +34,15 @@ test('dumbbell, barbell and kettlebell lifts are told apart line by line', () =>
   assert.deepEqual(ex('10 manualrykk\n15 boks\n400 m løp'), ['Run', 'Box jumps', 'DB snatch'], 'metcons made with the first names');
 });
 
+test('box jumps, box jump overs and burpee box jumps are three exercises', () => {
+  const f = fixture(), ex = x => f.state(`lmExOf(${JSON.stringify(x)})`);
+  for (const x of ['15 box jumps @ 24/20"', '12 box step-ups', '15 boks @ 60/50 cm']) assert.deepEqual(ex(x), ['Box jumps'], x);
+  for (const x of ['15 box jump overs @ 24/20"', '10 box jumps over', '20 box step-overs', '12 box jump-overs']) assert.deepEqual(ex(x), ['Box jump overs'], x);
+  for (const x of ['10 burpee box jumps', '10 burpee box jump overs', '8 burpees over box']) assert.deepEqual(ex(x), ['Burpee box jumps'], x);
+  assert.deepEqual(ex('10 burpees over bar'), ['Burpees']);
+  assert.deepEqual(ex('10 burpees + 10 box jumps'), ['Burpees', 'Box jumps']);
+});
+
 test('the choices filter the bank: time, format and every chosen exercise', () => {
   const f = open(), all = f.state('lmHits().length');
   assert.ok(all > 100);

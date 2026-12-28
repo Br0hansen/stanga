@@ -1325,10 +1325,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 162;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 163;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [163, 'Flere boksøvelser i «Lag en metcon»', 'Nå kan du også velge Box jump overs og Burpee box jumps.'],
   [162, 'Flere valg i «Lag en metcon»', 'Nå kan du velge DB snatch, DB hang power clean, DB S2OH, DB deadlift og flere, og metcons på 40, 50 og 60 minutter. Øvelsene skrives på engelsk.'],
   [161, 'Sammenlign metcons', 'De fem siste metconene du lager, blir liggende under «Lag en metcon» til du bruker eller fjerner dem.'],
   [158, 'Lag en metcon', 'Velg øvelser, format og tid, eller få en tilfeldig. Metcons som tas i bruk, havner i Øktbank, så alle kan bruke dem. Du må være logget inn for å lage nye.']
@@ -6556,7 +6557,9 @@ const LM_EX = [
   ['Run', 'Kondisjon', /\brun(ning)?\b|\bløp(e|ing)?\b|shuttle/],
   ['Double unders', 'Kondisjon', /\bdus?\b|dou?b?le ?-?unders?|single ?-?unders?|\bsu\b|jump ?rope|hoppetau/],
   ['Burpees', 'Kropp', /burpee/],
-  ['Box jumps', 'Kropp', /\bbox|\bboks|step[ -]?(ups?|overs?)\b/],
+  ['Box jumps', 'Kropp', /\bboks|\bbox(?![ -]*(jumps?|step|steo|get)?[ -]*overs?\b)|step[ -]?ups?\b/],
+  ['Box jump overs', 'Kropp', /\bbox[ -]*(jumps?|step|steo|get)?[ -]*overs?\b|step[ -]?overs?\b/],
+  ['Burpee box jumps', 'Kropp', /bbjump/],
   ['Pull-ups', 'Kropp', /pull ?-?ups?|chest ?-?to ?-?b|\bc2b/],
   ['Toes to bar', 'Kropp', /toes ?-?to|t2b|ttb|knee ?-?(raise|to)|knees ?-?to/],
   ['Push-ups', 'Kropp', /push ?-?ups?|hand ?-?release|armhev/],
@@ -6586,7 +6589,8 @@ const LM_F = [['', 'Alle'], ['For time', 'For Time'], ['AMRAP', 'AMRAP'], ['EMOM
 const lmS = () => ui.lm = ui.lm || {f:'', t:30, pick:false, ex:[]};
 // Navnene på øvelsene i en økt. «Erg» uten navn betyr valgfri maskin.
 function lmExOf(x){
-  const t = String(x || '').toLowerCase().replace(/ring ?-?rows?/g, 'pull-ups'), m = ['Row', 'SkiErg', 'Bike'];
+  const t = String(x || '').toLowerCase().replace(/ring ?-?rows?/g, 'pull-ups')
+    .replace(/burpees?[ -]*(gorilla |over |to )?(the )?box([ -]*(jumps?|step|get|overs?|ups?))*/g, 'bbjump'), m = ['Row', 'SkiErg', 'Bike'];
   const lines = t.split('\n').map(l => [l, /(^|[^a-z]|x)dbs?\b|dumb+ell?|manual|devil|\balt\w*\.? (hang )?snatch/.test(l), /\bkbs?\b|kettle/.test(l)]);
   const r = LM_EX.filter(e => lines.some(([l, db, kb]) => e[2].test(l) && (e[1] === 'Manualer' ? db : e[1] !== 'Stang' || !db && !kb))).map(e => e[0]);
   return /\berg\b/.test(t) && !r.some(n => m.includes(n)) ? r.concat(m) : r;
@@ -6614,7 +6618,7 @@ const POT = {
   wall:'<rect class="pe" x="-20" y="-16" width="40" height="32" rx="2"/><path d="M-20 -5H20M-20 6H20M0 -16V-5M-10 -5V6M10 -5V6M0 6V16" stroke="var(--field)" stroke-width="2"/>',
   body:'<circle class="pa" cx="0" cy="-17" r="6"/><path class="pl" d="M0 -8V4M-14 -14L0 -6L14 -14M-9 19L0 4L9 19"/>'
 };
-const POT_OF = {Row:'row', SkiErg:'ski', Bike:'bike', Run:'run', 'Double unders':'rope', 'Box jumps':'box', 'Pull-ups':'rig', 'Toes to bar':'rig', 'Wall walks':'wall',
+const POT_OF = {Row:'row', SkiErg:'ski', Bike:'bike', Run:'run', 'Double unders':'rope', 'Box jumps':'box', 'Box jump overs':'box', 'Burpee box jumps':'box', 'Pull-ups':'rig', 'Toes to bar':'rig', 'Wall walks':'wall',
   'Wall balls':'wb', 'KB swings':'kb', 'Goblet squat':'kb', 'Slam balls':'slam'};
 const potKind = n => { const e = LM_EX.find(x => x[0] === n); return POT_OF[n] || (e[1] === 'Manualer' ? 'db' : e[1] === 'Stang' ? 'bar' : 'body'); };
 function potKinds(){
