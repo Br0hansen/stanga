@@ -937,10 +937,10 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .le-row input:focus,.le-txt:focus{border-color:var(--accent);outline:none}
 
 /* Skybackup: valget når skyen og telefonen er endret hver for seg */
-.sync-ask,.news{display:grid;gap:10px}
-.news ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.news li{display:grid;gap:2px}
-.news .btn{justify-self:start}
+.sync-ask{display:grid;gap:10px}
+.news-sheet ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.news-sheet li{display:grid;gap:4px}
+.news-sheet li b{font-size:18px}
 .sync-ask .row .btn{flex:1 1 140px}
 .sync-cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-block:1px solid var(--line)}
 .sync-cmp div{display:grid;gap:2px;padding:8px 10px 8px 0}
@@ -1312,8 +1312,8 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 159;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
-// «Dette er nytt» på I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
+const APP_VERSION = 160;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+// «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
   [158, 'Lag en metcon', 'Velg øvelser, format og tid, eller få en tilfeldig. Metcons som tas i bruk, havner i Øktbank, så alle kan bruke dem. Du må være logget inn for å lage nye.']
@@ -8477,7 +8477,7 @@ function render(){
   h += vSyncAsk();   // skybackup: skyen og telefonen er endret hver for seg, brukeren må velge
   if (ui.plan) { const v = vPlan(); if (ui.plan) { paint(h + v); return; } }
   if (ui.detail === 'settings') h += vSettings();   // åpnes fra tannhjulet på I dag
-  else if (ui.tab === 'today') h += vNews() + vToday();
+  else if (ui.tab === 'today') h += vToday();
   else if (ui.tab === 'together') h += vTogether();
   else if (ui.tab === 'log') h += vLog();
   else h += vPlanTab();
@@ -8486,6 +8486,7 @@ function render(){
   paint(h);
   sxSheetPaint();
   exerciseSheetPaint();
+  newsPaint();
   phPaint();
   if (ui.whl && ui.whl.bi === 'pp') whlInit();
   const inChat = ui.tab === 'together' && /^c:/.test(ui.sxView || '');
@@ -9450,12 +9451,29 @@ function newsLoad(){
   return NEWS.filter(n => n[0] > (seen || 157));
 }
 let news = newsLoad();
-// Vises bare på I dag, og ikke mens en økt er i gang
-function vNews(){
-  if (!news.length || ui.tab !== 'today' || ui.bank || ui.free || ui.summary || (S.draft && S.draft.go)) return '';
-  return `<section class="box news" aria-labelledby="newsT"><h2 id="newsT">Dette er nytt</h2>
-    <ul>${news.slice(0, 4).map(n => `<li><b>${n[1]}</b><span class="small">${n[2]}</span></li>`).join('')}</ul>
-    <button class="btn ghost sm" data-a="newsok">Skjønner</button></section>`;
+// Vises bare på I dag, og ikke oppå noe annet: en økt i gang, klokka, et annet ark eller valget om skybackup
+const newsShow = () => news.length > 0 && ui.tab === 'today' && !ui.detail && !ui.plan && !ui.bank && !ui.free && !ui.summary
+  && !(S.draft && S.draft.go) && !SYNC.ask && !ckOn();
+const newsHTML = () => `<ul>${news.slice(0, 4).map(n => `<li><b>${n[1]}</b><span>${n[2]}</span></li>`).join('')}</ul>
+  <button class="btn" data-a="newsok">Skjønner</button>`;
+function newsClose(){
+  news = []; newsSeen();
+  const d = $('#newsSheet'); if (d && d.open) d.close();
+}
+function newsPaint(){
+  let d = $('#newsSheet');
+  if (!newsShow()) { if (d && d.open) d.close(); return; }
+  if (d && d.open || document.querySelector('dialog[open]')) return;
+  if (!d) {
+    d = document.createElement('dialog'); d.id = 'newsSheet'; d.className = 'sx-sheet news-sheet';
+    d.setAttribute('aria-labelledby', 'newsT');
+    d.innerHTML = '<div class="sx-sheet-handle" aria-hidden="true"></div><header class="sx-sheet-head"><h2 id="newsT" tabindex="-1">Dette er nytt</h2></header><div class="sx-sheet-body"></div>';
+    document.querySelector('.app').append(d);
+    d.addEventListener('cancel', e => { e.preventDefault(); newsClose(); });
+    d.addEventListener('click', e => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) newsClose(); });
+  }
+  d.querySelector('.sx-sheet-body').innerHTML = newsHTML();
+  d.showModal(); $('#newsT').focus({preventScroll:true});
 }
 function vSyncAsk(){
   const A = SYNC.ask; if (!A) return '';
@@ -11048,7 +11066,7 @@ document.addEventListener('click', ev => {
       const rp = r[0] === 'theme' ? {kind:'theme', theme: r[1] === 'all' ? null : THEMES[+r[1]]} : {kind: r[0] === 'auto' ? (bfAny() ? 'filter' : 'solo') : r[0]};
       showRandom(rp); break;
     }
-    case 'newsok': news = []; newsSeen(); render(); break;
+    case 'newsok': newsClose(); break;
     case 'qr': openBank(r[0]); ui.lag = true; ui.lmNew = null; ui.lmErr = ''; if (!BANK) loadBank(); render(); break;
     case 'lm': {
       const o = lmS(), [c, v] = r;
@@ -11553,7 +11571,7 @@ document.addEventListener('focusout', () => setTimeout(reloadWhenIdle, 400));
 try {
   const from = +sessionStorage.getItem(KEY + '.from');
   sessionStorage.removeItem(KEY + '.from');
-  if (from && from < APP_VERSION && !vNews()) setTimeout(() => toast('Stanga er oppdatert til versjon ' + APP_VERSION), 500);
+  if (from && from < APP_VERSION && !newsShow()) setTimeout(() => toast('Stanga er oppdatert til versjon ' + APP_VERSION), 500);
 } catch(e) {}
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
 </script>

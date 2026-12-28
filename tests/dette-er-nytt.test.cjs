@@ -6,9 +6,10 @@ const idle = () => { const f = fixture(); f.run("S.draft.go=null;ui.tab='today';
 test('an existing user sees the news once', () => {
   const f = idle();
   f.storage.delete('stanga.news'); f.run('news=newsLoad()');
-  assert.match(f.run('vNews()'), /Dette er nytt[\s\S]*Lag en metcon/);
+  assert.equal(f.run('newsShow()'), true);
+  assert.match(f.run('newsHTML()'), /Lag en metcon[\s\S]*Skjønner/);
   f.click('newsok');
-  assert.equal(f.run('vNews()'), '');
+  assert.equal(f.run('newsShow()'), false);
   assert.equal(f.state('newsLoad().length'), 0, 'still gone after a reload');
 });
 
@@ -31,11 +32,11 @@ test('a new user gets no news, also not after starting a program', () => {
 test('the news waits while a workout is running and stays off other screens', () => {
   const f = idle();
   f.storage.delete('stanga.news'); f.run('news=newsLoad();S.draft.go=Date.now()');
-  assert.equal(f.run('vNews()'), '');
+  assert.equal(f.run('newsShow()'), false);
   f.run("S.draft.go=null;ui.tab='plan'");
-  assert.equal(f.run('vNews()'), '');
+  assert.equal(f.run('newsShow()'), false);
   f.run("ui.tab='today'");
-  assert.notEqual(f.run('vNews()'), '');
+  assert.equal(f.run('newsShow()'), true);
 });
 
 test('news is newest first and never ahead of the app version', () => {
