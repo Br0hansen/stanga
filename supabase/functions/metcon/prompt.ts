@@ -28,6 +28,7 @@ Slik skal metconen være:
 - Når du velger øvelser selv, bruk manualer minst like ofte som stang.
 - Reps og vekt passer til jevn fart hele veien. Få reps på tunge og tekniske løft. Beina skal ikke spares.
 - Varier fra øvelsene i de siste metconene når ønsket gir rom for det.
+- Får du tidligere forslag, vil brukeren ha noe tydelig annerledes. Øvelsene i ønsket skal fortsatt være med, men bytt oppbygning: et annet repsopplegg, en annen rekkefølge og andre tillegg. Er formatet fritt, velg et annet enn i det nyeste forslaget. Ikke gjenta et forslag med små endringer i reps.
 
 Slik skriver du teksten i «body». En klokke i appen leser den, så første linje må ha akkurat denne formen, med dine tall:
 - For time: «For tid, 25 min tak». Runder står på neste linje, for eksempel «5 runder».
@@ -39,11 +40,12 @@ Deretter én øvelse per linje med antall først, for eksempel «15 wall balls @
 «name» er et kort norsk navn, høyst fire ord. «minutes» er hele tida, med pauser og tak. «exercises» er øvelsene du har brukt.
 «note» er forventet resultat og én setning om fart, høyst 200 tegn.`;
 
-export const userText = (w: Wish) => [
+export const userText = (w: Wish, last: string[]) => [
   'Format: ' + (w.format || 'velg selv'),
   'Tid: opptil ' + w.minutes + ' minutter',
   'Øvelser: ' + (w.exercises.join(', ') || 'velg selv'),
-  'Øvelser i de siste metconene: ' + (w.recent.join(', ') || 'ukjent')
+  'Øvelser i de siste metconene: ' + (w.recent.join(', ') || 'ukjent'),
+  ...last.map((b, i) => '\nTidligere forslag ' + (i + 1) + (i ? '' : ' (nyeste)') + ':\n' + b)
 ].join('\n');
 
 export const SCHEMA = {
