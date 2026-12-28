@@ -937,7 +937,10 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .le-row input:focus,.le-txt:focus{border-color:var(--accent);outline:none}
 
 /* Skybackup: valget når skyen og telefonen er endret hver for seg */
-.sync-ask{display:grid;gap:10px}
+.sync-ask,.news{display:grid;gap:10px}
+.news ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.news li{display:grid;gap:2px}
+.news .btn{justify-self:start}
 .sync-ask .row .btn{flex:1 1 140px}
 .sync-cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-block:1px solid var(--line)}
 .sync-cmp div{display:grid;gap:2px;padding:8px 10px 8px 0}
@@ -1309,7 +1312,12 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 158;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 159;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+// «Dette er nytt» på I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
+// Bare det brukeren merker. Småfiks trenger ingen linje.
+const NEWS = [
+  [158, 'Lag en metcon', 'Velg øvelser, format og tid, eller få en tilfeldig. Metcons som tas i bruk, havner i Øktbank, så alle kan bruke dem. Du må være logget inn for å lage nye.']
+];
 
 const LIFTS = {
   squat:{n:'Knebøy',bar:1}, bench:{n:'Benkpress',bar:1}, row:{n:'Stangroing',bar:1},
@@ -8469,7 +8477,7 @@ function render(){
   h += vSyncAsk();   // skybackup: skyen og telefonen er endret hver for seg, brukeren må velge
   if (ui.plan) { const v = vPlan(); if (ui.plan) { paint(h + v); return; } }
   if (ui.detail === 'settings') h += vSettings();   // åpnes fra tannhjulet på I dag
-  else if (ui.tab === 'today') h += vToday();
+  else if (ui.tab === 'today') h += vNews() + vToday();
   else if (ui.tab === 'together') h += vTogether();
   else if (ui.tab === 'log') h += vLog();
   else h += vPlanTab();
@@ -9429,6 +9437,25 @@ async function syncAfterLogin(){
     if (syncEmpty(S)) { SY = {on: true, uid: uid()}; syncAdopt(rows[0]); render(); toast('Loggen din er hentet fra skyen'); }
     else { ui.syncHint = Date.parse(rows[0].updated_at); toast('Du har en backup i skyen. Se Innstillinger → Konto og kopi.'); }
   } catch(e) {}
+}
+/* ---------- Dette er nytt ----------
+   Den siste versjonen brukeren har sett nyheter fra, ligger for seg selv og følger ikke med i skybackup.
+   En ny bruker får ingen nyheter. Den som brukte appen før dette fantes, får dem fra og med versjon 158. */
+const NEWS_KEY = 'stanga.news';
+const newsSeen = () => { try { localStorage.setItem(NEWS_KEY, String(APP_VERSION)); } catch(e) {} };
+function newsLoad(){
+  let seen = 0;
+  try { seen = +localStorage.getItem(NEWS_KEY); } catch(e) { return []; }
+  if (!seen && !S.active && !S.history.length) { newsSeen(); return []; }
+  return NEWS.filter(n => n[0] > (seen || 157));
+}
+let news = newsLoad();
+// Vises bare på I dag, og ikke mens en økt er i gang
+function vNews(){
+  if (!news.length || ui.tab !== 'today' || ui.bank || ui.free || ui.summary || (S.draft && S.draft.go)) return '';
+  return `<section class="box news" aria-labelledby="newsT"><h2 id="newsT">Dette er nytt</h2>
+    <ul>${news.slice(0, 4).map(n => `<li><b>${n[1]}</b><span class="small">${n[2]}</span></li>`).join('')}</ul>
+    <button class="btn ghost sm" data-a="newsok">Skjønner</button></section>`;
 }
 function vSyncAsk(){
   const A = SYNC.ask; if (!A) return '';
@@ -11021,6 +11048,7 @@ document.addEventListener('click', ev => {
       const rp = r[0] === 'theme' ? {kind:'theme', theme: r[1] === 'all' ? null : THEMES[+r[1]]} : {kind: r[0] === 'auto' ? (bfAny() ? 'filter' : 'solo') : r[0]};
       showRandom(rp); break;
     }
+    case 'newsok': news = []; newsSeen(); render(); break;
     case 'qr': openBank(r[0]); ui.lag = true; ui.lmNew = null; ui.lmErr = ''; if (!BANK) loadBank(); render(); break;
     case 'lm': {
       const o = lmS(), [c, v] = r;
@@ -11525,7 +11553,7 @@ document.addEventListener('focusout', () => setTimeout(reloadWhenIdle, 400));
 try {
   const from = +sessionStorage.getItem(KEY + '.from');
   sessionStorage.removeItem(KEY + '.from');
-  if (from && from < APP_VERSION) setTimeout(() => toast('Stanga er oppdatert til versjon ' + APP_VERSION), 500);
+  if (from && from < APP_VERSION && !vNews()) setTimeout(() => toast('Stanga er oppdatert til versjon ' + APP_VERSION), 500);
 } catch(e) {}
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
 </script>
