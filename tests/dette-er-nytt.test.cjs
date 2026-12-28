@@ -16,7 +16,7 @@ test('an existing user sees the news once', () => {
 test('only news newer than the last seen version is shown', () => {
   const f = idle();
   f.run("NEWS.unshift([900,'Ny','Tekst'])");
-  f.storage.set('stanga.news', '158');
+  f.storage.set('stanga.news', '899');
   assert.deepEqual(f.state('newsLoad().map(n=>n[0])'), [900]);
 });
 

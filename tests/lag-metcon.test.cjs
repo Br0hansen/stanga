@@ -54,6 +54,22 @@ test('a new metcon is sent as choices only, and is shared when it is used', asyn
   assert.equal(f.state('ui.bank'), false);
 });
 
+test('proposals are kept for comparison until they are used or removed', async () => {
+  const f = open();
+  f.run(`n=0;sbFetch=async p=>p.includes('/functions/')?{...${JSON.stringify(NEW)},id:'a'+(++n),name:'Metcon '+n}:null`);
+  for (let i = 0; i < 6; i++) { f.click('lm:new'); await tick(); }
+  assert.deepEqual(f.state('LMD.map(x=>x.id)'), ['a6','a5','a4','a3','a2'], 'the five latest, newest first');
+  assert.deepEqual(JSON.parse(f.storage.get('stanga.forslag')).length, 5);
+  assert.match(f.run('vBank()'), /Andre forslag/);
+  assert.doesNotMatch(f.run('vBank()'), /lm:open:a6/);
+  f.click('lm:form'); assert.match(f.run('vBank()'), /Forslagene dine[\s\S]*lm:open:a6/);
+  f.click('lm:open:a4'); assert.match(f.run('vBank()'), /<h1>Metcon 4</);
+  f.click('lm:drop'); assert.ok(!f.state("LMD.some(x=>x.id==='a4')"));
+  f.click('lm:open:a3'); f.click('lm:use');
+  assert.equal(f.state('S.draft.wod.id'), 'ma3');
+  assert.deepEqual(f.state('LMD.map(x=>x.id)'), ['a6','a5','a2']);
+});
+
 test('cancel ignores the answer, and errors keep the form', async () => {
   const f = open();
   f.run(`sbFetch=async()=>(${JSON.stringify(NEW)})`);

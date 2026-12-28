@@ -1312,10 +1312,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 160;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 161;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [161, 'Sammenlign metcons', 'De fem siste metconene du lager, blir liggende under «Lag en metcon» til du bruker eller fjerner dem.'],
   [158, 'Lag en metcon', 'Velg øvelser, format og tid, eller få en tilfeldig. Metcons som tas i bruk, havner i Øktbank, så alle kan bruke dem. Du må være logget inn for å lage nye.']
 ];
 
@@ -6573,15 +6574,27 @@ function lmHits(){
   return BK().filter(w => !w.lag && w.m && w.m <= o.t && w.f !== 'Annet' && (!o.f || lmFmt(w) === o.f) &&
     (!o.pick || (has => o.ex.every(n => has.includes(n)))(lmExOf(w.x))));
 }
+// Forslagene dine: de fem siste metconene du har laget, men ikke tatt i bruk. Ligger bare på telefonen.
+const LMD_KEY = 'stanga.forslag';
+let LMD = (() => { try { return JSON.parse(localStorage.getItem(LMD_KEY)) || []; } catch(e) { return []; } })();
+const lmdSet = l => { LMD = l.slice(0, 5); try { localStorage.setItem(LMD_KEY, JSON.stringify(LMD)); } catch(e) {} };
+const lmdDrop = id => lmdSet(LMD.filter(x => x.id !== id));
+function vLmd(title, skip){
+  const l = LMD.filter(x => x.id !== skip);
+  return l.length ? `<h2 class="sec">${title}</h2><div class="plist">${l.map(x => `<button data-a="lm:open:${esc(x.id)}"><span><b>${esc(x.name)}</b><small>${
+    esc([x.format === 'For time' ? 'For Time' : x.format, x.minutes + ' min', lmExOf(x.body).join(', ')].filter(Boolean).join(' · '))}</small></span>${chev}</button>`).join('')}</div>` : '';
+}
 function vLag(){
   const o = lmS(), a = ui.lmNew;
   if (ui.lmBusy) return `<button class="link" data-a="lm:stop">‹ Avbryt</button>
     <header class="head"><h1>Lager en metcon …</h1><p class="eyebrow" role="status">Tar vanligvis under et halvt minutt</p></header>`;
   if (a) return `<button class="link" data-a="lm:form">‹ Endre valgene</button>
-    <header class="head"><p class="eyebrow">Ny metcon</p><h1>${esc(a.name)}</h1></header>
+    <header class="head"><p class="eyebrow">Forslag</p><h1>${esc(a.name)}</h1></header>
     <div class="meta">${wodChips(metW(a))}</div>
     <section class="box"><pre class="wodtxt">${esc(a.body)}</pre>${a.note ? `<p class="small muted">${esc(a.note)}</p>` : ''}</section>
-    <p class="small muted">Bruker du den, legges den i øktbanken for alle, uten navnet ditt.</p>
+    <p class="small muted">Bruker du den, legges den i øktbanken for alle, uten navnet ditt. Ellers blir den liggende i forslagene dine.</p>
+    <button class="link" data-a="lm:drop">Fjern forslaget</button>
+    ${vLmd('Andre forslag', a.id)}
     <div class="dock" id="dock"><div class="dock-act col"><button class="btn" data-a="lm:use">Bruk denne</button><button class="btn ghost" data-a="lm:new">Lag en annen</button></div></div>`;
   const n = lmHits().length, need = o.pick && !o.ex.length;
   const seg = (k, list, cur, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button data-a="lm:${k}:${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
@@ -6589,6 +6602,7 @@ function vLag(){
     : `<p class="dock-note">Logg inn under <button class="link" data-a="tab:together">Sammen</button> for å lage en ny.</p>`;
   return `<button class="link" data-a="bankclose">‹ ${ui.bankFor === 'session' ? 'Tilbake til økta' : 'Tilbake'}</button>
     <header class="head"><h1>Lag en metcon</h1></header>
+    ${vLmd('Forslagene dine')}
     <div class="lm" style="display:contents">
     <section class="box"><span class="lbl">Format</span>${seg('f', LM_F, o.f, 'Format')}</section>
     <section class="box"><span class="lbl">Tid, opptil</span>${seg('t', LM_T.map(t => [t, t + ' min']), o.t, 'Tid, opptil')}</section>
@@ -6612,6 +6626,7 @@ async function lmMake(){
   catch(e) { err = /^metcon_/.test(e.code || '') ? e.message : 'Fikk ikke laget en metcon. Prøv igjen, eller finn en i øktbanken.'; }
   if (run !== lmRun) return;
   ui.lmBusy = false; ui.lmNew = a; ui.lmErr = err;
+  if (a) lmdSet([a].concat(LMD));
   if (ui.bank && ui.lag) { render(); toTop(); }
 }
 
@@ -11074,10 +11089,12 @@ document.addEventListener('click', ev => {
       if (c === 'new') { lmMake(); break; }
       if (c === 'use') {
         const a = ui.lmNew; if (!a) break;
-        MET = [Object.assign({own:true}, a)].concat(MET); metStore(); ui.lmNew = null;
+        MET = [Object.assign({own:true}, a)].concat(MET); metStore(); lmdDrop(a.id); ui.lmNew = null;
         rpc('metcon_share', {mid: a.id}).catch(() => toast('Metconen er valgt, men ble ikke lagt i øktbanken for alle'));
         pickWod(metW(a)); break;
       }
+      if (c === 'open') { ui.lmNew = LMD.find(x => x.id === v) || null; render(); toTop(); break; }
+      if (c === 'drop') { if (ui.lmNew) lmdDrop(ui.lmNew.id); ui.lmNew = null; render(); toTop(); toast('Forslaget er fjernet'); break; }
       if (c === 'stop') { lmRun++; ui.lmBusy = false; }
       else if (c === 'form') ui.lmNew = null;
       else if (c === 'f') o.f = v;

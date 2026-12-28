@@ -354,6 +354,7 @@ Knappen **Lag en metcon** i økta, i Fri økt og på startskjermen åpner tre va
 
 - **Finn i øktbanken** trekker blant øktene for én som passer valgene. Gratis, uten konto og uten nett.
 - **Lag en ny** lager en metcon med Claude Opus 5.6. Krever konto. **Bruk denne** legger den i øktbanken for alle som bruker appen, med typen «Laget i Stanga» og uten navnet på den som laget den. Den som laget den kan slette den, og det kan også brukerne i `private.admins`.
+- **Forslagene dine:** de fem siste metconene som ikke er tatt i bruk, ligger på telefonen (`stanga.forslag`) til de brukes eller fjernes.
 - **Grenser:** 5 nye per person per dag og 300 til sammen per måned. De står i `metcon_reserve` i databasen.
 - **Dette sendes til Anthropic:** valgene og navnene på øvelsene i de tre siste metconene. Ikke navn, e-post, logg eller helseopplysninger.
 - **Oppsett:** Edge-funksjonen `metcon` trenger hemmeligheten `ANTHROPIC_API_KEY` (Supabase → Edge Functions → Secrets). Nøkkelen skal aldri ligge i appen eller i dette repoet. Uten den virker øktbanken som før.
