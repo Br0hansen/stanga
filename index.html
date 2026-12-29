@@ -1332,10 +1332,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 164;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 165;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [165, 'Hopp over utsetter økta', '«Hopp over økta» flytter økta til neste gang du trener, så du ikke mister den. Vil du gå videre i programmet i stedet, står det valget i samme boks.'],
   [164, 'Flytt øvelser i økta', 'Er apparatet opptatt? Trykk på pilen ved en øvelse for å ta den før, eller bruk «Endre øvelse» for å flytte opp og ned.'],
   [163, 'Flere boksøvelser i «Lag en metcon»', 'Nå kan du også velge Box jump overs og Burpee box jumps.'],
   [162, 'Flere valg i «Lag en metcon»', 'Nå kan du velge DB snatch, DB hang power clean, DB S2OH, DB deadlift og flere, og metcons på 40, 50 og 60 minutter. Øvelsene skrives på engelsk.'],
@@ -4915,10 +4916,12 @@ function nextTrain(up, t){
 // Faste ukedager: dagen for økt nummer a.idx. Neste økt er første treningsdag fra i dag, men aldri før dagen etter
 // forrige økt (wkFrom). Tar du onsdagens økt på mandag, er fredag neste. En dag du ikke trente, går ut.
 // Når økta er bygd, huskes dagen (wkDay ved wkIdx), så økta står til den er tatt, og planen teller videre derfra.
+// Er økta utsatt (wkHold), står den til den er tatt, også når dagen er over. Etterpå følger planen kalenderen igjen.
 function userDate(up, a){
   if (a.wkDay != null && a.idx >= a.wkIdx) { let t = a.wkDay; for (let k = a.idx - a.wkIdx; k > 0; k--) t = nextTrain(up, addDay(t)); return t; }
-  return nextTrain(up, Math.max(day0(Date.now()), a.wkFrom || 0));
+  return userDue(up, a);
 }
+const userDue = (up, a) => a.wkHold != null ? a.wkHold : nextTrain(up, Math.max(day0(Date.now()), a.wkFrom || 0));
 // Tyngste vekt du brukte sist i løftet, fra loggen
 function lastDone(L){
   for (const h of S.history) {
@@ -5009,7 +5012,7 @@ function progressUser(p, a, s){
 // Etter en økt (også en hoppet over): på faste ukedager er neste økt tidligst dagen etter
 function userAdvance(p, a, s){
   if (p.user.sched.mode === 'week' && s && s.calT) a.wkFrom = addDay(s.calT);
-  delete a.wkDay; delete a.wkIdx;
+  delete a.wkDay; delete a.wkIdx; delete a.wkHold;
 }
 
 /* ---------- Benk & Badeshorts (ferdig program på motoren for egne programmer) ----------
@@ -5301,7 +5304,7 @@ function peSave(){
   delete up.gone; if (!d.deload) delete up.deload;   // skrudd av: skal ikke arves fra den gamle
   UP()[id] = up; delete PD()[P.did];
   // Et aktivt program: neste økt bygges på nytt hvis du ikke har begynt på den
-  if (S.active && S.active.programId === id && !draftTouched()) { dropOwnDraft(); delete S.active.wkDay; delete S.active.wkIdx; }
+  if (S.active && S.active.programId === id && !draftTouched()) { dropOwnDraft(); delete S.active.wkDay; delete S.active.wkIdx; delete S.active.wkHold; }
   ui.pe = null; save();
   ui.stack = (ui.stack || []).filter(x => x !== id); ui.detail = id; render(); toTop();
   toast(P.id ? 'Endringene er lagret' : up.name + ' er lagret. Legg inn startvektene og aktiver når du er klar.');
@@ -5677,7 +5680,7 @@ function vSummary(p, s, over){
    når du endrer en økt i loggen, så alle følger samme rekkefølge. Progresjonen bruker plassen til økta (a.idx), så uke og dag stemmer.
    Ikke i ATHX og egne programmer med faste ukedager, der det er kalenderen som bestemmer. */
 function idxNext(a){
-  a.idx++;
+  a.idx++; delete a.putOff;
   const q = a.post; if (!q) return;
   if (!q.back && a.idx === q.j + 1) { q.back = 1; a.idx = q.i; }   // den flyttede økta er tatt: den utsatte er neste
   else if (q.back && a.idx >= q.j) { a.idx = q.j + 1; delete a.post; }   // tilbake der vi var
@@ -5711,6 +5714,16 @@ function swapBack(){
 
 // Hopp over dagens økt: ingen progresjon, vektene står som de er. Økta logges som hoppet over,
 // så «Hele planen» fortsatt kobler hver økt til riktig linje i loggen.
+// Utsett økta («Hopp over økta»): den står først neste gang du trener. Loggen, vektene og plassen i programmet er urørt.
+// S.active.putOff = {d: dagen, idx} gir beskjeden på I dag resten av dagen. Er økta ikke startet, beholdes det du har planlagt i den.
+function holdDay(s){ if (S.active && s && s.calT) S.active.wkHold = s.calT; }
+const putOffToday = s => { const q = S.active && S.active.putOff; return !!(q && !s.guest && q.idx === S.active.idx && q.d === day0(Date.now())); };
+function postponeSession(){
+  const s = S.draft; if (!s || s.guest) return;
+  holdDay(s); S.active.putOff = {d: day0(Date.now()), idx: S.active.idx};
+  if (s.go || s.ex.some(e => e.sets.some(x => x.d != null) || (e.wuDone || []).length)) { discardSession(s.day + ' er utsatt til neste gang.'); return; }
+  ui.confirm = null; save(); render(); toTop(); toast(s.day + ' er utsatt til neste gang.');
+}
 function skipSession(){
   const p = prog(S.active.programId), s = S.draft;
   S.history.unshift({date:Date.now(), programId:p.id, day:s.day, sub:s.sub, skipped:true, idx:S.active.idx,
@@ -6245,12 +6258,12 @@ const listNo = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' og
 
 // Lager en ny instans fra tallene i feltene på programsiden. Brukes både til å aktivere og til å vise planen.
 // Avslutt uten å lagre: alt i dagens økt kastes, loggen og programmet er urørt, og den samme økta bygges på nytt
-function discardSession(){
+function discardSession(msg){
   const s = S.draft; if (!s || s.guest) return;
-  (s.photos || []).forEach(phForget);
+  (s.photos || []).forEach(phForget); holdDay(s);
   S.draft = null; ui.confirm = null; ui.summary = null; ui.setUndo = null; ui.fix = null; exerciseMenuClear();
   ui.rest = null; updateRest();
-  save(); render(); toTop(); toast('Økta er avsluttet uten å lagres. ' + s.day + ' står klar til neste gang.');
+  save(); render(); toTop(); toast(msg || 'Økta er avsluttet uten å lagres. ' + s.day + ' står klar til neste gang.');
 }
 function newInstance(p){
   if (p.prog === 'athx') return axInstance(p);
@@ -7499,7 +7512,12 @@ function exerciseSheetPaint(){
 // Det som må sies før økta starter: hviledag, metcon nylig og valget om lett uke
 function vTodayBefore(p, s){
   let h = '';
-  if (s.calT && s.calT > day0(Date.now())) h += `<div class="box rest-day"><b>Hviledag i dag</b>
+  const off = putOffToday(s), hold = S.active && !s.guest && S.active.wkHold != null && s.calT < day0(Date.now());
+  if (off) h += `<div class="box rest-day"><b>${s.day} er utsatt</b>
+      <p class="small">Den står klar neste gang du trener, og vektene er de samme. Vil du ta den i dag likevel, trykker du Start økt.</p></div>`;
+  else if (hold) h += `<div class="box rest-day"><b>Utsatt økt</b>
+      <p class="small">Denne sto på ${esc(s.sub.split(' · ')[0].toLowerCase())}. Når du har tatt den, følger programmet ukedagene igjen.</p></div>`;
+  if (!off && s.calT && s.calT > day0(Date.now())) h += `<div class="box rest-day"><b>Hviledag i dag</b>
       <p class="small">Neste økt er ${esc(s.sub.toLowerCase())}. Vil du trene i dag, tar du den nå. Da blir neste økt den som kommer etter.</p></div>`;
   if (p.prog === 'sp12') {
     const c = s.ex[0] && mcRecentConflict(s.ex[0].slot);
@@ -7515,14 +7533,22 @@ function vTodayBefore(p, s){
 // Hopp over økta, eller avbryt en engangsøkt med en venn
 function vTodayLeave(p, s, g, tot, anyTouched){
   let h = '';
+  const started = !!(s.go || anyTouched), off = !started && putOffToday(s);
+  const lost = !started ? [] : [anyTouched ? 'settene' : '', s.wod || s.pete || s.metcon ? 'metcon og kondisjon' : '', (s.note || '').trim() ? 'notatet' : '', (s.photos || []).length ? 'bildene' : ''].filter(Boolean);
+  const lostTxt = lost.length ? listNo(lost).replace(/^./, c => c.toUpperCase()) + ' fra i dag slettes. ' : '';
+  // «Hopp over økta» utsetter den. Å gå videre uten å ta den er et eget valg.
+  if (ui.confirm === 'postpone') h += `<section class="box skipbox" aria-live="polite"><p><b>Utsette ${esc(s.day)}?</b></p>
+      <p class="small">${lostTxt}Økta står klar neste gang du trener. Vektene og resten av programmet er som før.</p>
+      <div class="row"><button class="btn sm" data-a="postpone">Ja, utsett</button><button class="btn ghost sm" data-a="cancel">Avbryt</button></div>
+      <button class="link" data-a="confirm:skipday">Gå videre uten å ta den</button></section>`;
   if (ui.confirm === 'skipday') {
     const a1 = JSON.parse(JSON.stringify(S.active)); idxNext(a1);
     const next = tot && a1.idx >= tot ? null : buildSession(p, a1);
     const lifts = [...new Set(exAll(s).map(e => liftName(e.lift)))].map((n, i) => i ? n.toLowerCase() : n);
-    h += `<section class="box skipbox" aria-live="polite"><p><b>Hoppe over ${esc(s.day)}?</b></p>
+    h += `<section class="box skipbox" aria-live="polite"><p><b>Gå videre uten å ta ${esc(s.day)}?</b></p>
       <p class="small">${lifts.length ? listNo(lifts) + ' får ingen økning denne gangen, og vektene står som de er.' : 'Økta lagres som hoppet over.'}${anyTouched ? ' Settene du har tatt i dag, lagres ikke.' : ''}${s.wod || s.pete ? ' Metconen du har valgt, lagres heller ikke.' : ''}
         ${next ? 'Neste økt blir ' + esc(next.day) + (next.sub && next.sub !== s.sub ? ' (' + esc(next.sub) + ')' : '') + '.' : 'Dette var siste økt i programmet.'}</p>
-      <div class="row"><button class="btn danger sm" data-a="skipday">Ja, hopp over</button><button class="btn ghost sm" data-a="cancel">Avbryt</button></div></section>`;
+      <div class="row"><button class="btn danger sm" data-a="skipday">Ja, gå videre</button><button class="btn ghost sm" data-a="cancel">Avbryt</button></div></section>`;
   }
   // Engangsøkta kan avbrytes. Da kommer din egen økt tilbake, med settene du hadde ført.
   if (g) h += ui.confirm === 'guestquit'
@@ -7534,10 +7560,9 @@ function vTodayLeave(p, s, g, tot, anyTouched){
   else {
     const a = S.active, swap = canSwapDay(p, a, s);
     // Startet: økta kan avsluttes uten spor i loggen eller programmet
-    if (s.go || anyTouched) {
-      const lost = [anyTouched ? 'settene' : '', s.wod || s.pete || s.metcon ? 'metcon og kondisjon' : '', (s.note || '').trim() ? 'notatet' : '', (s.photos || []).length ? 'bildene' : ''].filter(Boolean);
+    if (started) {
       h += ui.confirm === 'discard' ? `<section class="box skipbox" aria-live="polite"><p><b>Avslutte uten å lagre?</b></p>
-        <p class="small">${lost.length ? listNo(lost).replace(/^./, c => c.toUpperCase()) + ' fra i dag slettes. ' : ''}Økta kommer ikke i loggen, og vektene står som de er. ${esc(s.day)} står klar til neste gang. Dette kan ikke angres.</p>
+        <p class="small">${lostTxt}Økta kommer ikke i loggen, og vektene står som de er. ${esc(s.day)} står klar til neste gang. Dette kan ikke angres.</p>
         <div class="row"><button class="btn danger sm" data-a="discard">Ja, avslutt</button><button class="btn ghost sm" data-a="cancel">Fortsett økta</button></div></section>`
         : '<button class="btn ghost" data-a="confirm:discard">Avslutt uten å lagre</button>';
     }
@@ -7551,7 +7576,8 @@ function vTodayLeave(p, s, g, tot, anyTouched){
     const links = [];
     if (a && a.post && !a.post.back && !s.go && !anyTouched) links.push(`<button class="link" data-a="swapback">Ta ${esc(postDay(p, a))} i dag likevel</button>`);
     else if (swap && ui.confirm !== 'swapday') links.push(`<button class="link" data-a="confirm:swapday">Ta en annen økt i dag</button>`);
-    if (ui.confirm !== 'skipday') links.push(`<button class="link" data-a="confirm:skipday">Hopp over økta</button>`);
+    // Er den alt utsatt i dag, er det bare igjen å gå videre
+    if (!['postpone', 'skipday'].includes(ui.confirm)) links.push(off ? `<button class="link" data-a="confirm:skipday">Gå videre uten å ta den</button>` : `<button class="link" data-a="confirm:postpone">Hopp over økta</button>`);
     h += `<div class="links">${links.join('')}</div>`;
   }
   return h;
@@ -7697,7 +7723,7 @@ function vToday(){
   // Faste ukedager: en økt du ikke har begynt på, følger kalenderen. Har dagen den var satt opp for gått, bygges den på nytt.
   if (p.prog === 'user' && p.user.sched.mode === 'week' && !g) {
     const t = S.draft && S.draft.ex.some(e => e.sets.some(x => x.d != null));
-    if (S.draft && !t && S.draft.calT !== nextTrain(p.user, Math.max(day0(Date.now()), S.active.wkFrom || 0))) { S.draft = null; save(); }
+    if (S.draft && !t && S.draft.calT !== userDue(p.user, S.active)) { S.draft = null; save(); }
     if (!S.draft) { delete S.active.wkDay; delete S.active.wkIdx; }
   }
   if (!S.draft && !over) { S.draft = buildSession(p, S.active); if (S.draft.calT && !g) { S.active.wkDay = S.draft.calT; S.active.wkIdx = S.active.idx; } save(); }
@@ -11306,13 +11332,14 @@ document.addEventListener('click', ev => {
       break;
     case 'ck': ckAct(r); break;
     case 'finish': ui.confirm = null; finish(); break;
+    case 'postpone': if (S.active && S.draft) postponeSession(); break;
     case 'skipday': if (S.active && S.draft) skipSession(); break;
     case 'swapday': swapDay(+r[0]); break;
     case 'swapback': swapBack(); break;
     case 'dismiss': ui.summary = null; render(); break;
     case 'discard': discardSession(); break;
     case 'sesspause': sessPause(r[0] === '1'); save(); render(); if (r[0] !== '1') followExercise(todayCurrent(S.draft)); else toTop(); break;
-    case 'startday': if (S.draft) { S.draft.go = Date.now(); ui.confirm = null; save(); render(); followExercise(todayCurrent(S.draft)); } break;
+    case 'startday': if (S.draft) { S.draft.go = Date.now(); if (S.active) delete S.active.putOff; ui.confirm = null; save(); render(); followExercise(todayCurrent(S.draft)); } break;
     case 'skip': ui.rest = null; updateRest(); break;
     case 'sxmode': ui.sxMode = r[0]; ui.sxMsg = ''; ui.sxForgotSent = false; render(); break;
     case 'sxlogin': sxAuth('login'); break;
