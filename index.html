@@ -614,7 +614,14 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .rp-info b{font:600 15px/1.3 var(--face)}
 .rp-info span,.rp-cal>span{font-size:13px;line-height:1.4;color:var(--chalk-2)}
 .rp-cal{gap:8px}.rp-cal .row{gap:8px;flex-wrap:wrap}.rp-cal .link{justify-self:start}
-.ex-line-wrap>.ex-row{padding-right:76px}
+.ex-line-wrap>.ex-row{padding-right:116px}
+.ex-line-up{position:absolute;top:0;right:64px;bottom:0;width:48px;padding:0;justify-content:center;color:var(--chalk-2);font-size:20px}
+.ex-line-wrap.no-rm>.ex-row{padding-right:56px}
+.no-rm>.ex-line-up{right:4px}
+.ex-mv{display:flex;align-items:center;gap:8px;padding:4px 0 12px;border-bottom:1px solid var(--rule)}
+.ex-mv>span{flex:1;display:grid;gap:2px}
+.ex-mv small{color:var(--chalk-2);font-size:13px}
+.ex-mv .step:disabled{opacity:.35}
 .ex-line-rm{position:absolute;top:0;right:0;bottom:0;min-width:64px;padding:0 14px;color:var(--chalk-2);font-size:14px}
 /* Pete Plan */
 .pp-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -1325,10 +1332,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 163;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 164;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [164, 'Flytt øvelser i økta', 'Er apparatet opptatt? Trykk på pilen ved en øvelse for å ta den før, eller bruk «Endre øvelse» for å flytte opp og ned.'],
   [163, 'Flere boksøvelser i «Lag en metcon»', 'Nå kan du også velge Box jump overs og Burpee box jumps.'],
   [162, 'Flere valg i «Lag en metcon»', 'Nå kan du velge DB snatch, DB hang power clean, DB S2OH, DB deadlift og flere, og metcons på 40, 50 og 60 minutter. Øvelsene skrives på engelsk.'],
   [161, 'Sammenlign metcons', 'De fem siste metconene du lager, blir liggende under «Lag en metcon» til du bruker eller fjerner dem.'],
@@ -5588,7 +5596,7 @@ function finish(){
   // Samme økt som en venn er en engangsøkt: ingen progresjon, og programmet står der det står
   const undo = g ? undefined : undoPoint(!!s.pete);
   // Progresjonen ser originalen til en byttet øvelse som urørt, og ser ikke innbytteren eller øvelser lagt til i dag
-  const all = exAll(s), pex = all.filter(e => !e.subOf && !e.added), sp = all === s.ex && pex.length === all.length ? s : Object.assign({}, s, {ex: pex});
+  const all = exAll(s), pex = byPos(all.filter(e => !e.subOf && !e.added)), sp = pex.length === s.ex.length && pex.every((e, i) => e === s.ex[i]) ? s : Object.assign({}, s, {ex: pex});
   const notes = g ? (g.free && !S.active ? [] : [{name:'Programmet ditt', text:'Står der det sto. Neste økt er den samme som før.', kind:'same'}]) : progress(p, S.active, sp);
   if (!g) (s.rmEx || []).forEach(e => { const by = e.swapId && s.ex.find(x => x.subOf === e.swapId);
     notes.push({name: liftName(e.lift), text: by ? 'Byttet til ' + liftName(by.lift).toLowerCase() + ' i dag. Vekta står som den er.' : 'Fjernet i dag. Økta flytter ikke vekta.', kind:'same'}); });
@@ -5597,7 +5605,7 @@ function finish(){
     wod: s.wod ? {id:s.wod.id, navn:s.wod.navn, tekst:s.wod.tekst, resultat:(s.wod.resultat||'').trim()} : undefined,
     pete: s.pete ? peteDone(s.pete) : undefined, idx: g ? undefined : S.active.idx,
     cond: s.cond ? {title:s.cond.title, lines:s.cond.lines, res:s.cond.res || {}} : undefined,
-    ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.nw ? {nw:1} : {}, e.sec ? {sec:1} : {}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
+    ex: all.map(e => Object.assign({lift:e.lift, tag:e.tag, rpe: e.rm ? undefined : e.rpe, q: e.rm ? undefined : e.q, sets:e.sets.map(x => Object.assign({t:x.t, w:x.w, d:x.d}, x.c ? {c:x.c} : {}))}, e.nw ? {nw:1} : {}, e.sec ? {sec:1} : {}, e.rm ? {rm:true} : {}, e.rm && e.swapId ? {sw:true} : {}, e.subOf ? {sub:e.subName} : {}, e.added ? {add:true} : {}, e.pos != null ? {pos:e.pos} : {}, e.cal && !e.rm ? {cal:e.cal} : {})), undo});
   if (g) { S.draft = S.parked || null; delete S.parked; }   // din egen økt kommer tilbake slik du forlot den
   else { keepOneUndo(); idxNext(S.active); S.draft = null; }
   ui.summary = {day:s.day, notes, vol, prs, at: Date.now(), min: Math.max(1, Math.round(sessMs(s) / 6e4)),
@@ -5743,6 +5751,36 @@ function exBack(i){
 }
 const exAll = s => !(s.rmEx || []).length ? s.ex
   : s.ex.concat(s.rmEx.map(e => Object.assign(clone(e), {rm:true, sets: e.sets.map(x => Object.assign({}, x, {d:null}))}))).sort((a, b) => a.o - b.o);
+
+/* Flytte en øvelse opp eller ned i dagens økt, for eksempel når et apparat er opptatt. Et supersett flyttes samlet,
+   men innad i supersettet bytter øvelsene plass. Noen programmer regner progresjonen ut fra plassen i økta, så pos
+   husker plassen fra programmet. finish og leRun sorterer på den. o følger den nye rekkefølgen, så «Ta tilbake» virker. */
+function exPos(s){
+  const l = s.ex.concat(s.rmEx || []); if (l.some(x => x.pos != null)) return;
+  if ((s.rmEx || []).length) l.sort((a, b) => a.o - b.o);
+  l.forEach((x, i) => { x.pos = i; });
+}
+const byPos = l => l.some(e => e.pos != null) ? l.slice().sort((a, b) => a.pos - b.pos) : l;
+function exMove(ei, dir){
+  const s = S.draft, e = s && s.ex[ei], n = e && s.ex[ei + dir]; if (!n) return;
+  const cur = s.ex[todayCurrent(s)], menu = s.ex[exerciseMenuIndex()], gx = ui.exAdd && s.ex[ui.exAdd.g];
+  exPos(s);
+  const os = s.ex.map(x => x.o), same = e.grp && e.grp === n.grp, block = x => !same && x.grp ? s.ex.filter(y => y.grp === x.grp) : [x];
+  const a = block(e), b = block(n), at = Math.min(s.ex.indexOf(a[0]), s.ex.indexOf(b[0]));
+  s.ex.splice(at, a.length + b.length, ...(dir < 0 ? a.concat(b) : b.concat(a)));
+  if ((s.rmEx || []).length) s.ex.forEach((x, i) => { x.o = os[i]; const r = x.subOf && s.rmEx.find(y => y.swapId === x.subOf); if (r) r.o = x.o; });
+  if (gx) ui.exAdd.g = s.ex.indexOf(gx);
+  ui.exOpen = {}; ui.fresh = null; ui.fix = null;
+  if (menu) ui.exMenu = s.started + '-' + s.ex.indexOf(menu);
+  save(); render();
+  const i = s.ex.indexOf(e), now = todayCurrent(s);
+  if (menu) {
+    const d = $('#exerciseSheet'), btn = [dir < 0 ? '#exMvU' : '#exMvD', dir < 0 ? '#exMvD' : '#exMvU'].map(q => $(q)).find(x => x && !x.disabled);
+    if (d) d._trigger = 'exmenu:' + ui.exMenu;
+    if (btn) btn.focus({preventScroll: true});
+  } else if (s.ex[now] !== cur) followExercise(now);
+  say(liftName(e.lift) + ' er nå øvelse ' + (i + 1) + ' av ' + s.ex.length);
+}
 
 /* Bytte en øvelse i dagens økt. Originalen legges til side i s.rmEx med swapId, slik «Fjern» gjør, og logges
    som urørt. Da står vekta i programmet som den er. Innbytteren tar plassen med samme sett og reps og sin egen
@@ -5994,7 +6032,7 @@ const canRedo = h => { if (!h || !h.undo || h.skipped || h.guest || !S.active ||
 // Bygger økta x fra programmet a, legger inn det som ble logget (ex) og regner progresjonen. Gir også vektene
 // programmet satte opp, så to utregninger kan sammenlignes. Null når økta ikke ser ut som den programmet bygger.
 function leRun(p, x, ex, a){
-  ex = ex.filter(e => !e.add);   // øvelser lagt til i dagens økt er ikke med i programmet
+  ex = byPos(ex.filter(e => !e.add));   // øvelser lagt til i dagens økt er ikke med i programmet
   a = clone(a); const s = buildSession(p, a);
   if (s.ex.length !== ex.length || s.ex.some((e, i) => e.lift !== ex[i].lift)) return null;
   const plan = s.ex.map(e => JSON.stringify(e.sets.map(y => [e.rpFree ? 0 : y.t, y.w])));
@@ -6067,7 +6105,7 @@ function leRedo(h, ex){
   // Løft som er brukt: en senere økt ville fått andre vekter i løftet
   const used = new Map();
   nw.forEach((x, j) => { if (!was.plans[j]) return;
-    x.ex.forEach((e, i) => { if (was.plans[j][i] !== now.plans[j][i] && !used.has(e.lift)) used.set(e.lift, x.date); }); });
+    byPos(x.ex.filter(e => !e.add)).forEach((e, i) => { if (was.plans[j][i] !== now.plans[j][i] && !used.has(e.lift)) used.set(e.lift, x.date); }); });
   // Neste økt på planen er ikke tatt, men å bygge den lagrer startvekter i programmet (for eksempel ny fase eller
   // en hjelpeøvelse regnet fra 1RM). Den bygges i begge utregningene, så også den får de nye tallene.
   const pend = [was, now].map(c => { const a = clone(c.a); return {a, s: buildSession(p, a)}; });
@@ -7098,6 +7136,7 @@ function grpLabel(s, e){
 // Koble øvelse ei til gruppen til øvelse ti (eller lag en ny gruppe). ei flyttes til rett etter den siste i gruppen.
 function grpJoin(s, ei, ti){
   const e = s.ex[ei], t = s.ex[ti]; if (!e || !t || e === t) return;
+  exPos(s);
   const g = t.grp || ('g' + Date.now().toString(36) + ti);
   t.grp = g; e.grp = g;
   s.ex.splice(ei, 1);
@@ -7106,6 +7145,7 @@ function grpJoin(s, ei, ti){
 }
 function grpLeave(s, ei){
   const e = s.ex[ei]; if (!e || !e.grp) return;
+  exPos(s);
   const g = e.grp, m = s.ex.filter(x => x.grp === g); delete e.grp;
   // Står øvelsen midt i gruppen, flyttes den etter gruppen. Er det bare én igjen, er det ingen gruppe lenger.
   const rest = m.filter(x => x !== e);
@@ -7252,7 +7292,10 @@ function vExerciseOptions(s, e, ei){
           Settene du har tatt i ${esc(liftName(e.lift).toLowerCase())}, lagres ikke.</p>
           <div class="row"><button class="btn sm" data-a="exun:${ei}">Ja, bytt tilbake</button><button class="btn ghost sm" data-a="cancel">Avbryt</button></div></div>`
         : ui.exSw && ui.exSw.k === s.started && ui.exSw.ei === ei ? exSwapBox(s, e, ei, touched)
-        : `<div class="ex-acts">${exPlanOK(s, e) ? `<button class="link ex-rm-l" data-a="exsw:${ei}:plan">Bytt i resten av planen</button>` : ''}
+        : `${s.ex.length > 1 ? `<div class="ex-mv"><span><b>Rekkefølge i dag</b><small>Nr. ${ei + 1} av ${s.ex.length}</small></span>
+            <button class="step" id="exMvU" data-a="exmove:${ei}:-1"${ei ? '' : ' disabled'} aria-label="Flytt ${esc(liftName(e.lift).toLowerCase())} opp">↑</button>
+            <button class="step" id="exMvD" data-a="exmove:${ei}:1"${ei < s.ex.length - 1 ? '' : ' disabled'} aria-label="Flytt ${esc(liftName(e.lift).toLowerCase())} ned">↓</button></div>` : ''}
+          <div class="ex-acts">${exPlanOK(s, e) ? `<button class="link ex-rm-l" data-a="exsw:${ei}:plan">Bytt i resten av planen</button>` : ''}
           ${e.added ? '' : `<button class="link ex-rm-l" data-a="exsw:${ei}">${e.subOf ? 'Bytt til en annen i dag' : 'Bytt bare i dag'}</button>`}
           ${e.subOf ? `<button class="link ex-rm-l" data-a="${touched ? 'confirm:exun:' + ei : 'exun:' + ei}">Tilbake til ${esc(liftName(e.subName).toLowerCase())}</button>` : ''}
           <button class="link ex-rm-l" data-a="${touched ? 'confirm:exrm:' + ei : 'exrm:' + ei}">Fjern fra dagens økt</button></div>
@@ -7718,9 +7761,10 @@ function vToday(){
     // Øvelsene i samme supersett som den du holder på med, står åpne, så du ser hele runden
     if (!opened && cur > -1 && ei !== cur && !allDone(e) && !(e.grp && s.ex[cur].grp === e.grp && grpOf(s, e).length > 1)) {
       const rm1 = !touched(e) && !g;
-      h += `${rm1 ? '<div class="ex-line-wrap">' : ''}<button class="ex-row ex-line" data-a="exopen:${k}" aria-label="${ei === cur + 1 ? 'Neste' : 'Senere'}: ${liftName(e.lift)}, ${setsLine(e)}. Trykk for å åpne">
-        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}${grpLabel(s, e) ? ' · ' + grpLabel(s, e) : ''}</small><b>${liftName(e.lift)}</b><span>${e.nw ? setsLine(e) : fmt(top) + ' kg'}</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${rm1
-        ? `<button class="link ex-line-rm" data-a="exrm:${ei}" aria-label="Fjern ${esc(liftName(e.lift).toLowerCase())} fra dagens økt">Fjern</button></div>` : ''}`;
+      h += `<div class="ex-line-wrap${rm1 ? '' : ' no-rm'}"><button class="ex-row ex-line" data-a="exopen:${k}" aria-label="${ei === cur + 1 ? 'Neste' : 'Senere'}: ${liftName(e.lift)}, ${setsLine(e)}. Trykk for å åpne">
+        <small>${ei === cur + 1 ? 'Neste' : 'Senere'}${grpLabel(s, e) ? ' · ' + grpLabel(s, e) : ''}</small><b>${liftName(e.lift)}</b><span>${e.nw ? setsLine(e) : fmt(top) + ' kg'}</span>${touched(e) ? `<span class="small muted">${e.sets.filter(x => x.d != null).length} av ${e.sets.length} sett</span>` : ''}</button>${ei
+        ? `<button class="link ex-line-up" data-a="exmove:${ei}:-1" aria-label="Flytt ${esc(liftName(e.lift).toLowerCase())} opp">↑</button>` : ''}${rm1
+        ? `<button class="link ex-line-rm" data-a="exrm:${ei}" aria-label="Fjern ${esc(liftName(e.lift).toLowerCase())} fra dagens økt">Fjern</button>` : ''}</div>`;
       return;
     }
     const now = ei === cur;
@@ -11360,6 +11404,7 @@ document.addEventListener('click', ev => {
     case 'exrm': exerciseMenuClear(); exRemove(+r[0]); break;
     case 'pe': peAct(r); break;
     case 'ps': psAct(r); break;
+    case 'exmove': exMove(+r[0], +r[1]); break;
     case 'exback': exBack(+r[0]); break;
     case 'exsw': ui.exSw = {k: S.draft.started, ei: +r[0], T: null, plan: r[1] === 'plan'}; ui.confirm = null; render(); break;
     case 'exswpick': if (ui.exSw) { ui.exSw.T = r[1] || null; render(); if (ui.exSw.T) { const w = $('#exSwW'); if (w) w.focus(); } } break;
