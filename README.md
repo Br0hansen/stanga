@@ -206,7 +206,7 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 
 ## Øvelsesbiblioteket
 
-449 øvelser med norske navn, utstyr, kategori og hovedmuskler. 365 er valgt ut fra [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (Unlicense, fri bruk), og 84 som manglet er lagt til: wall balls, burpees, kettlebell swing, thruster, bokshopp, toes-to-bar, romaskin, SkiErg og flere, pluss 38 alternativer fra RP-arkene (for eksempel nedtrekk med bredt grep, lav skrå DB-benk, tricepspress over hodet med EZ-stang og foroverbøyd skuldertrekk) og 18 fra RP Strength sine muskelguider til Brosesh (for eksempel belt squat, seal row, sidehev i maskin og triceps pushdown i maskin). Øvelser appen har fra før, peker til sin egen versjon, så det blir ett navn og én vekt. Søket virker på norsk og engelsk, og på utstyr og muskler. Biblioteket brukes i **Lag eget program** og under **Program → Oppsett → Øvelser og bytter → + Egen øvelse**. Ligger i `EXLIB` i `index.html`.
+453 øvelser med norske navn, utstyr, kategori og hovedmuskler. 365 er valgt ut fra [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) (Unlicense, fri bruk), og 88 som manglet er lagt til: wall balls, burpees, kettlebell swing, thruster, bokshopp, toes-to-bar, romaskin, SkiErg og flere, pluss 38 alternativer fra RP-arkene (for eksempel nedtrekk med bredt grep, lav skrå DB-benk, tricepspress over hodet med EZ-stang og foroverbøyd skuldertrekk) og 18 fra RP Strength sine muskelguider til Brosesh (for eksempel belt squat, seal row, sidehev i maskin og triceps pushdown i maskin). Øvelser appen har fra før, peker til sin egen versjon, så det blir ett navn og én vekt. Søket virker på norsk og engelsk, og på utstyr og muskler. Biblioteket brukes i **Lag eget program** og under **Program → Oppsett → Øvelser og bytter → + Egen øvelse**. Ligger i `EXLIB` i `index.html`.
 
 ## RP Hypertrofi 3 og 5 dager
 
@@ -268,11 +268,12 @@ Under **Program → Bibliotek** står **Dine programmer** øverst, med **+ Lag e
 |---|---|
 | **Tung benk** | Benkpress 5 × 5, supersett: pull-ups 4 × 6–10 og stangroing 4 × 8–10 |
 | **Skråbenk og skuldre** | Skråbenk 4 × 6–10, supersett: sittende kabelroing 4 × 8–12 og sidehev 4 × 12–20 |
-| **Lett benk og bein** | Benkpress 3 × 8–10, hack squat 5 × 6–10, rumensk markløft 4 × 6–10 |
+| **Lett benk og bein** | Benkpress 3 × 8–10, hack squat 5 × 6–10, Booty Builder 4 × 6–10 |
 
 - **Vekter:** Tung benk øker 2,5 kg når 5 × 5 sitter, og går ned 5 % etter tre bom på rad. Resten har dobbel progresjon, og neste repmål regnes fra repsene du faktisk tok. Tung og lett benk har hver sin vekt. Startvektene foreslås som 83 og 74 % av anslått 1RM fra sist du tok benk (90 kg × 8 gir 95 og 85 kg).
 - **Finne startvekta:** Felt kan stå tomme. Programsiden forklarer hvordan du finner vekta (2–3 reps igjen etter første sett). Første gang du tar en øvelse etter aktivering, står den samme hjelpen i økta, også når vekta er et forslag, og + 10 kg gjør det raskt å komme opp. Styres av `find` på programmet og `firstTry`.
 - **Felt du har fylt ut:** Startvekter du har skrevet inn på en programside, står der når du kommer tilbake, for eksempel fra «Se hele planen» eller biblioteket. Det gjelder alle programmene (`startKeep` og `startFill`), til du aktiverer programmet, tar en økt eller lukker appen.
+- **Booty Builder:** Tok over for rumensk markløft i versjon 166. En økt du ikke har begynt på, bygges på nytt, og en økt du er i gang med, står. Loggen og vekta i rumensk markløft er urørt.
 - **Supersett:** 90 sekunder mellom pull-ups og stangroing, fordi de trener de samme musklene, og 45 sekunder mellom kabelroing og sidehev.
 - **Teknisk:** Programmet går på motoren for egne programmer (`userDef`) og legges til i `PROGRAMS`. Fem felt på øvelsen finnes bare her: `drop`, `best`, `sw`, `hint` og `start`. De følger ikke med når programmet kopieres. Testene står i `tests/benk-badeshorts.test.cjs`.
 

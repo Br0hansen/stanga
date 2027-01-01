@@ -1332,10 +1332,11 @@ button.pe-ex::after{content:"Endre";position:absolute;right:12px;top:50%;transfo
    ===================================================================== */
 
 const KEY = 'stanga.v1';
-const APP_VERSION = 165;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
+const APP_VERSION = 166;   // øk ved hver endring. Appen oppdaterer seg selv når tallet på GitHub er høyere.
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
+  [166, 'Booty Builder i Benk & Badeshorts', 'Booty Builder har tatt over for rumensk markløft på dagen med lett benk og bein. Øvelsen ligger også i øvelsesbiblioteket.'],
   [165, 'Hopp over utsetter økta', '«Hopp over økta» flytter økta til neste gang du trener, så du ikke mister den. Vil du gå videre i programmet i stedet, står det valget i samme boks.'],
   [164, 'Flytt øvelser i økta', 'Er apparatet opptatt? Trykk på pilen ved en øvelse for å ta den før, eller bruk «Endre øvelse» for å flytte opp og ned.'],
   [163, 'Flere boksøvelser i «Lag en metcon»', 'Nå kan du også velge Box jump overs og Burpee box jumps.'],
@@ -1839,7 +1840,9 @@ const EXLIB = [
 ["Ettbeins tåhev på trappetrinn","Single-Leg Stair Calf Raise","Kroppsvekt","Styrke","legger",0,"","Stanga_Ettbeins_tahev_pa_trappetrinn"],
 ["Medisinballkast i vegg","medicine ball wall throw chest pass","Medisinball","Plyometri","bryst, skuldre",0,"","Stanga_Medisinballkast_i_vegg"],
 ["Skøytehopp","skater jump lateral bound sidehopp","Kroppsvekt","Plyometri","forside lår, sete",0,"","Stanga_Skoytehopp"],
-["Copenhagen-planke","copenhagen plank adductor","Kroppsvekt","Styrke","innside lår",0,"","Stanga_Copenhagen_planke"]
+["Copenhagen-planke","copenhagen plank adductor","Kroppsvekt","Styrke","innside lår",0,"","Stanga_Copenhagen_planke"],
+// Brukt i Benk & Badeshorts
+["Booty Builder","Hip Thrust Machine bootybuilder hoftehev i maskin","Maskin","Styrke","sete",0,"","Stanga_Booty_Builder"]
 ];
 // Øvelsene i biblioteket som appen ikke har fra før, blir egne øvelser med nøkkel l_<id>. Da kan de brukes i egne programmer.
 // Instruksjonsvideoer på YouTube, fra lenkene i RP-arkene. Nøkkelen er løftet, verdien er video-id-en.
@@ -5035,7 +5038,7 @@ PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts',
   {name:'Lett benk og bein', mcPlan:BB_MC, ex:[
     bbEx('bench', 3, 8, 10, 150, '2–3', {start:.74}),
     bbEx('l_hack_squat', 5, 6, 10, 150, '1–2'),
-    bbEx('rdl', 4, 6, 10, 120, '2')]}
+    bbEx('l_stanga_booty_builder', 4, 6, 10, 120, '2')]}
 ]}), {name:'Benk & Badeshorts', origin:'Eget program', level:'Middels til erfaren', find:true,
   summary:'Tre styrkeøvelser og en metcon i hver økt. Benkpress to ganger i uka og skråbenk én gang, med rygg og skuldre i supersett. For deg som vil ha tyngre benk og se ut som det.',
   rule:'Tung benk: klarer du 5 × 5, går vekta opp 2,5 kg neste uke. Bommer du tre uker på rad, går den ned 5 %. Alle andre øvelser har et repspenn: når alle settene når toppen, går vekta opp 2,5 kg (1 kg i sidehev), og du starter nederst igjen.'}));
@@ -7719,6 +7722,8 @@ function vToday(){
   if (p.prog === 'athx' && !(S.draft && S.draft.ex.some(e => e.sets.some(x => x.d != null))) && axSync(S.active)) { S.draft = null; save(); }
   // Hybrid Hypertrophy: engangsretting av 10RM etter versjon 132. En økt du ikke har begynt på, bygges på nytt med de nye vektene.
   if (p.prog === 'hh' && !g && hhRepair(p, S.active)) { if (S.draft && !S.draft.go && !S.draft.ex.some(e => e.sets.some(x => x.d != null))) S.draft = null; save(); }
+  // Benk & Badeshorts: Booty Builder tok over for rumensk markløft i versjon 166. En økt du ikke har begynt på, bygges på nytt.
+  if (p.id === 'benkbad' && !g && S.draft && !S.draft.go && !trainingNow() && S.draft.ex.some(e => e.key === 'rdl.d6-10')) { S.draft = null; save(); }
   const tot = g ? 0 : totalOf(p, S.active), over = tot && S.active.idx >= tot && !S.draft;
   // Faste ukedager: en økt du ikke har begynt på, følger kalenderen. Har dagen den var satt opp for gått, bygges den på nytt.
   if (p.prog === 'user' && p.user.sched.mode === 'week' && !g) {

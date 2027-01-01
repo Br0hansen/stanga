@@ -13,7 +13,7 @@ test('three sessions with three exercises, and every exercise is in the library'
   assert.deepEqual(days, [
     ['bench 5x5', 'l_pullups 4x6 s', 'row 4x8 s'],
     ['incline 4x6', 'l_seated_cable_rows 4x8 s', 'l_side_lateral_raise 4x12 s'],
-    ['bench 3x8', 'l_hack_squat 5x6', 'rdl 4x6']]);
+    ['bench 3x8', 'l_hack_squat 5x6', 'l_stanga_booty_builder 4x6']]);
   assert.deepEqual(f.state("prog('benkbad').days.flatMap(d=>d.ex).filter(e=>!LIFTS[e.lift])"), []);
 });
 
@@ -122,4 +122,25 @@ test('start weights you typed survive leaving the program page, until you start 
   assert.deepEqual(f.state('dom.map(i=>i.value)'), ['95', ''], 'another program is not touched');
   f.run("startForget('benkbad');ui.detail='benkbad';dom=mk();startFill()");
   assert.deepEqual(f.state('dom.map(i=>i.value)'), ['95', '']);
+});
+
+test('a session you have not started gets Booty Builder instead of the Romanian deadlift, a started one is kept', () => {
+  const f = fixture('benkbad');
+  const old = go => f.run(`S.active.idx=2;S.active.lifts={'rdl.d6-10':{w:100,fails:0}};S.draft=buildSession(prog('benkbad'),S.active);S.draft.go=${go};
+    Object.assign(S.draft.ex[2],{key:'rdl.d6-10',lift:'rdl',slot:'rdl'});vToday()`);
+  old('undefined');
+  assert.equal(f.state('S.draft.ex[2].lift'), 'l_stanga_booty_builder');
+  assert.equal(f.state('S.draft.ex[2].sets[0].w'), 0, 'the deadlift weight is not reused');
+  assert.equal(f.state("S.active.lifts['rdl.d6-10'].w"), 100);
+  old('Date.now()');
+  assert.equal(f.state('S.draft.ex[2].lift'), 'rdl');
+  f.run("S.draft.ex[2].sets[0].d=6;progress(prog('benkbad'),S.active,S.draft)");
+});
+
+test('Booty Builder is in the library and moves from 10 reps to more weight', () => {
+  const f = fixture('benkbad');
+  assert.equal(f.state("EXLIB[exSearch('bootybuilder',5)[0]][0]"), 'Booty Builder');
+  f.run("S.active.idx=2;S.active.lifts={'l_stanga_booty_builder.d6-10':{w:100,fails:0}}");
+  take(f, 'Math.max(x.t,10)');
+  assert.deepEqual(f.state("(({w,r})=>[w,r])(S.active.lifts['l_stanga_booty_builder.d6-10'])"), [102.5, 6]);
 });
