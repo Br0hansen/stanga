@@ -1155,6 +1155,23 @@ select{background:var(--iron);border:1px solid var(--line);border-radius:3px;col
 .today-warmup .chip.sm{width:44px;min-height:44px}
 .today-grp-lbl{flex:0 0 100%;margin:0 0 6px;font-size:12px;color:var(--ink-2)}
 .today-ex-details{display:grid;gap:10px;padding:12px 16px 14px}
+/* Progresjonen: trappa fra laveste til høyeste repmål, og kiloene på toppen */
+.prg{display:grid;gap:8px;margin:12px 0 0;font-size:15px;line-height:1.45}
+.prg p{margin:0}
+.prg-l{display:flex;gap:3px;list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+.prg-l li{flex:1 1 0;min-width:0;height:28px;display:grid;place-items:center;border-radius:6px;background:var(--press);color:var(--ink-2);font-size:13px}
+.prg-l li.ok{color:var(--ink);box-shadow:inset 0 -3px var(--pen)}
+.prg-l li.on{background:var(--ink);color:var(--paper);font-weight:700}
+.prg-l li.up{flex:0 0 auto;padding:0 8px;background:none;box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:600;white-space:nowrap}
+.prg-o{display:flex;flex-wrap:wrap;gap:0 8px;color:var(--ink-2)}
+.prg-o b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.prg.in{margin:0;gap:10px}
+.ex-row .ex-to{flex:1 0 100%;margin:0;text-align:left;font-size:13px;color:var(--ink-2)}
+.prg-d{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--rule)}
+.prg-d h3{margin:0;font-size:15px}
+.prg-d .ln{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:1.35}
+.prg-d .ln>span:last-child{text-align:right;flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums}
+.prg-d small{display:block;font-size:13px;font-weight:400;color:var(--ink-2)}
 .today-ex-details .step,.today-ex-details .seg button{min-height:44px;min-width:44px}
 .today-ex:not(.now)>.kg,.today-ex:not(.now)>.platesrow{margin:0 16px 14px}
 .today-tail{display:grid;gap:14px;scroll-margin-top:12px;outline:none}
@@ -1336,7 +1353,7 @@ const APP_VERSION = 166;   // øk ved hver endring. Appen oppdaterer seg selv n�
 // «Dette er nytt», et ark over I dag etter en oppdatering: [versjon, overskrift, én kort setning], nyeste først.
 // Bare det brukeren merker. Småfiks trenger ingen linje.
 const NEWS = [
-  [166, 'Booty Builder i Benk & Badeshorts', 'Booty Builder har tatt over for rumensk markløft på dagen med lett benk og bein. Øvelsen ligger også i øvelsesbiblioteket.'],
+  [166, 'Se progresjonen i Benk & Badeshorts', 'Økta viser hvor du er på reptrappa og hva du får neste gang. Hele oversikten står på programsiden. Booty Builder har tatt over for rumensk markløft.'],
   [165, 'Hopp over utsetter økta', '«Hopp over økta» flytter økta til neste gang du trener, så du ikke mister den. Vil du gå videre i programmet i stedet, står det valget i samme boks.'],
   [164, 'Flytt øvelser i økta', 'Er apparatet opptatt? Trykk på pilen ved en øvelse for å ta den før, eller bruk «Endre øvelse» for å flytte opp og ned.'],
   [163, 'Flere boksøvelser i «Lag en metcon»', 'Nå kan du også velge Box jump overs og Burpee box jumps.'],
@@ -5012,6 +5029,52 @@ function progressUser(p, a, s){
   userAdvance(p, a, s);
   return notes;
 }
+/* Progresjonen synlig (Benk & Badeshorts, prg på programmet). vPrg står under vekta i økta: trappa og hva som
+   skjer neste gang. Utfallet regnes med samme regel som progressUser, på en kopi, så teksten aldri kan si noe annet enn appen gjør.
+   vPrgAll er oversikten på programsiden og i planen. */
+function prgNext(e, st, x, reps){
+  const c = Object.assign({}, st, {w: (x.sets.filter(y => y.d != null).pop() || x.sets[0]).w});
+  const sets = x.sets.map((y, i) => Object.assign({}, y, {d: reps ? reps(y, i) : y.d}));
+  return Object.assign({st: c}, RULES[e.rule].next(e, c, Object.assign({}, x, {sets}), sets.every(y => y.d != null && y.d >= y.t)));
+}
+function prgDef(p, a, s, x){
+  const e = p && p.prg && a && !s.light && !x.subOf && !x.st && userExs(p.user).find(d => ukey(d) === x.key);
+  return e && ['linear', 'double'].includes(e.rule) ? [e, (a.lifts || {})[x.key] || {w: x.sets[0].w, fails: 0}] : null;
+}
+// Hva som står i neste økt: «97,5 kg × 5», «9 reps på 70 kg» eller «samme vekt og mål»
+function prgTo(e, x, r){
+  const w = r.st.w, was = (x.sets.filter(y => y.d != null).pop() || x.sets[0]).w, kg = w > 0 ? fmt(w) + ' kg' : '', t = e.rule === 'double' ? RULES.double.reps(e, r.st) : e.reps;
+  return w > was ? (was > 0 ? kg : '+' + fmt(e.inc) + ' kg') + ' × ' + t : w < was ? 'ned til ' + kg : r.kind === 'same' ? 'samme vekt og mål' : t + ' reps' + (kg ? ' på ' + kg : '');
+}
+// Linja på en ferdig øvelse
+function prgDone(p, a, s, x){ const d = prgDef(p, a, s, x); return d ? prgTo(d[0], x, prgNext(d[0], d[1], x)) : ''; }
+// Under vekta: trappa og hva du får for å klare målet
+function vPrg(p, a, s, x){
+  const d = prgDef(p, a, s, x); if (!d) return '';
+  const [e, st] = d, t = x.sets[0].t, up = '+' + fmt(e.inc) + ' kg', done = x.sets.every(y => y.d != null), miss = x.sets.some(y => y.d != null && y.d < y.t);
+  const r = done ? prgNext(e, st, x) : prgNext(e, st, x, y => miss ? y.t - 1 : Math.max(y.t, y.d || 0));
+  return `<div class="prg">${e.rule === 'double' ? `<ol class="prg-l" aria-label="Repmål fra ${e.reps} til ${e.hi}, så ${up}">${Array.from({length: e.hi - e.reps + 1}, (_, i) => e.reps + i).map(n =>
+    `<li class="${n < t ? 'ok' : n === t ? 'on' : ''}"${n === t ? ' aria-current="step"' : ''}>${n}</li>`).join('')}<li class="up">${up}</li></ol>` : ''}
+    <p class="prg-o"><span>${done ? 'Neste gang' : miss ? 'Under målet, neste gang' : 'Alle sett på ' + t + ': neste gang'}</span><b>${prgTo(e, x, r)}</b></p></div>`;
+}
+// Under settene: hva som skjer når du ikke når målet
+function prgMiss(p, a, s, x){
+  const d = prgDef(p, a, s, x); if (!d || x.sets.every(y => y.d != null)) return '';
+  const r = prgNext(d[0], d[1], x, y => y.t - 1);
+  return `<p class="wu">Kommer ett sett under ${x.sets[0].t} reps: ${d[0].rule === 'double' ? 'samme vekt og mål neste gang. Det svakeste settet teller.'
+    : r.kind === 'down' ? 'vekta går ned til ' + fmt(r.st.w) + ' kg, fordi det er tredje bom på rad.' : 'samme vekt neste gang (bom ' + r.st.fails + ' av 3).'}</p>`;
+}
+function vPrgAll(p, a){
+  const ln = e => { const st = a && a.lifts && a.lifts[ukey(e)], dbl = e.rule === 'double';
+    return `<div class="ln"><span>${esc(liftName(e.lift))}<small>${esc(exLine(e))}${st && (st.w > 0 || (LIFTS[e.lift] || {}).bw) ? ' · nå ' + (st.w > 0 ? fmt(st.w) + ' kg' : 'kroppsvekt') + (dbl ? ', mål ' + RULES.double.reps(e, st) : '') : ''}</small></span><span>+${fmt(e.inc)} kg<small>ved ${e.sets} × ${dbl ? e.hi : e.reps}</small></span></div>`; };
+  const ex = userExs(p.user).find(e => e.rule === 'double');
+  return `<div class="prg in">
+      <p><b>Tung benk: vekta øker hver gang.</b> Klarer du 5 × 5, legger du på 2,5 kg. Etter tre bom på rad går den ned 5 %.</p>
+      <p><b>Alle andre øvelser: reps først, så vekt.</b> Når alle settene når toppen av trappa, øker vekta, og du starter nederst igjen.</p>
+      <ol class="prg-l" aria-label="Eksempel: repmål fra ${ex.reps} til ${ex.hi}, så mer vekt">${Array.from({length: ex.hi - ex.reps + 1}, (_, i) => `<li>${ex.reps + i}</li>`).join('')}<li class="up">+${fmt(ex.inc)} kg</li></ol>
+      <p class="small muted">Det svakeste settet teller. Kommer ett sett under målet, prøver du samme vekt og mål neste gang.</p>
+      ${p.user.days.map(d => `<div class="prg-d"><h3>${esc(d.name)}</h3>${d.ex.map(ln).join('')}</div>`).join('')}</div>`;
+}
 // Etter en økt (også en hoppet over): på faste ukedager er neste økt tidligst dagen etter
 function userAdvance(p, a, s){
   if (p.user.sched.mode === 'week' && s && s.calT) a.wkFrom = addDay(s.calT);
@@ -5022,10 +5085,11 @@ function userAdvance(p, a, s){
    Tre økter i rotasjon: tung benk, skråbenk og skuldre, lett benk og bein. Felt som bare finnes her:
    drop = prosent ned etter tre bom (ellers 10), best = neste repmål regnes fra repsene du tok, ikke fra målet,
    sw = sekunder pause mellom øvelsene i supersettet (ellers GRP_SWITCH), hint = teksten under øvelsen, start = foreslått startvekt som andel av anslått 1RM, mcPlan = metconen etterpå.
+   prg på programmet = progresjonen vises i økta og på programsiden (vPrg og vPrgAll).
    find på programmet = startvektene kan stå tomme, og første økt hjelper deg å finne dem (firstTry). */
 const BB_MC = 'Ca. 30 minutter etter styrken. Velg en fra øktbanken, eller din egen.';
 const bbEx = (lift, sets, reps, hi, rest, left, more) => Object.assign({lift, sets, reps, hi, rule:'double', inc:2.5, rest, best:true,
-  hint:'Stopp når du har ' + left + ' reps igjen. Tar du flere reps enn målet, registrer dem, så øker vekta fortere.'}, more);
+  hint:'Stopp når du har ' + left + ' reps igjen.'}, more);
 PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts', sched:{mode:'rot', per:3, wd:[0,null,1,null,2,null,null]}, days:[
   {name:'Tung benk', mcPlan:BB_MC, ex:[
     {lift:'bench', sets:5, reps:5, hi:9, rule:'linear', inc:2.5, rest:180, drop:5, start:.83, hint:'Velg en vekt der du har 1–2 reps igjen i siste sett.'},
@@ -5039,7 +5103,7 @@ PROGRAMS.push(Object.assign({}, userDef({id:'benkbad', name:'Benk & Badeshorts',
     bbEx('bench', 3, 8, 10, 150, '2–3', {start:.74}),
     bbEx('l_hack_squat', 5, 6, 10, 150, '1–2'),
     bbEx('l_stanga_booty_builder', 4, 6, 10, 120, '2')]}
-]}), {name:'Benk & Badeshorts', origin:'Eget program', level:'Middels til erfaren', find:true,
+]}), {name:'Benk & Badeshorts', origin:'Eget program', level:'Middels til erfaren', find:true, prg:true,
   summary:'Tre styrkeøvelser og en metcon i hver økt. Benkpress to ganger i uka og skråbenk én gang, med rygg og skuldre i supersett. For deg som vil ha tyngre benk og se ut som det.',
   rule:'Tung benk: klarer du 5 × 5, går vekta opp 2,5 kg neste uke. Bommer du tre uker på rad, går den ned 5 %. Alle andre øvelser har et repspenn: når alle settene når toppen, går vekta opp 2,5 kg (1 kg i sidehev), og du starter nederst igjen.'}));
 
@@ -7781,10 +7845,10 @@ function vToday(){
     const wk = wuKind(s, ei), wu = wk ? warmups(e.slot, e.sets[0].w, e.sets[0].t, wk) : [];
     // Ferdig øvelse blir én linje med en gang. Vurderinger og AMRAP er fortsatt tilgjengelige.
     if (!opened && cur !== ei && allDone(e) && !asks(e) && !e.sets.some(x => x.am)) {
-      const hit = e.sets.every(x => e.rpFree ? x.d > 0 : x.d >= x.t);
-      h += `<button class="ex-row" data-a="exopen:${k}" aria-label="${liftName(e.lift)}, ferdig: ${setsLine(e, true)}. Trykk for å åpne">
+      const hit = e.sets.every(x => e.rpFree ? x.d > 0 : x.d >= x.t), to = g ? '' : prgDone(p, S.active, s, e);
+      h += `<button class="ex-row" data-a="exopen:${k}" aria-label="${liftName(e.lift)}, ferdig: ${setsLine(e, true)}.${to ? ' Neste gang: ' + to + '.' : ''} Trykk for å åpne">
         <span class="ck ${hit ? '' : 'miss'}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${hit ? 'M5 12l5 5L20 7' : 'M12 7v6M12 17v.01'}"/></svg></span>
-        <b>${liftName(e.lift)}</b><span>${setsLine(e, true)}</span></button>`;
+        <b>${liftName(e.lift)}</b><span>${setsLine(e, true)}</span>${to ? `<small class="ex-to">Neste gang: ${to}</small>` : ''}</button>`;
       return;
     }
     // Øvelser som ikke er påbegynt etter den du holder på med, vises som én linje med navn og vekt
@@ -7816,7 +7880,7 @@ function vToday(){
     const canNext = now && (warm || nextSi > -1);
     const ld = now && !/Sist:/.test(e.hint || '') ? lastDone(e.lift) : null;
     const head = now ? `<p class="today-stage">${warm ? 'Oppvarming ' + (wuNext + 1) + ' av ' + wu.length : nx ? 'Sett ' + (nextSi + 1) + ' av ' + e.sets.length : 'Alle sett er gjort'}</p>
-      ${e.nw ? `<div class="today-weight">${canNext ? `<b id="kgN">${bigR}</b><small>${unitOf(e, bigR)}</small>` : ''}</div>` : `<div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small>${canNext ? `<span class="today-x" aria-hidden="true">×</span><b class="today-xr" aria-label="${bigR} ${unitOf(e, bigR)}">${bigR}</b>${e.sec ? '<small>sek</small>' : ''}` : ''}</div>`}${plates}${ld ? `<p class="today-last"><span>Sist</span> ${setsLine(ld.e, true)}</p>` : ''}`
+      ${e.nw ? `<div class="today-weight">${canNext ? `<b id="kgN">${bigR}</b><small>${unitOf(e, bigR)}</small>` : ''}</div>` : `<div class="today-weight"><b id="kgN">${fmt(bigW)}</b><small>kg${LIFTS[e.lift].db ? ' per manual' : ''}</small>${canNext ? `<span class="today-x" aria-hidden="true">×</span><b class="today-xr" aria-label="${bigR} ${unitOf(e, bigR)}">${bigR}</b>${e.sec ? '<small>sek</small>' : ''}` : ''}</div>`}${plates}${ld ? `<p class="today-last"><span>Sist</span> ${setsLine(ld.e, true)}</p>` : ''}${g ? '' : vPrg(p, S.active, s, e)}`
       : e.nw ? '' : `<div class="kg">${fmt(bigW)}<small>kg</small></div>${plates}`;
     // Målet står som tekst bare når det ikke er tallet i feltet: AMRAP, RP, komplekser og når du har endret repsene
     const goal = !canNext || warm ? '' : nx.sub === 'drop' ? 'Dropp: rett ned til ' + fmt(nx.w) + ' kg, så mange du klarer.' : nx.sub === 'myo' ? 'Minisett: ' + nx.t + ' reps, så 20 sekunder pause.'
@@ -7840,7 +7904,7 @@ function vToday(){
         const face = e.rpFree && x.d == null ? (si === nextSi ? rpPend(e, si) : '–') : x.d == null && si === nextSi && e.pend != null ? e.pend : x.c && (x.d == null || x.d === x.t) ? x.c : x.d == null ? x.t : x.d;
         return `<div class="cw"><small class="set-number" aria-hidden="true">${x.sub === 'drop' ? 'D' : x.sub === 'myo' ? 'M' : si+1}</small><button class="chip ${st} ${x.am?'am':''}${x.sub?' sub':''}${fr}${si === fixSi ? ' fixing' : ''}" data-a="set:${ei}:${si}" aria-label="${lbl}"${x.d != null ? ` aria-expanded="${si === fixSi}"` : ''}>${face}${x.am ? '<sup>+</sup>' : ''}</button>${varies ? `<small>${fmt(x.w)}</small>` : ''}</div>`;
       }).join('')}</div></div>
-      ${e.hint || first || amIdx > -1 || (canNext && S.history.filter(x => !x.free && !x.skipped).length < 3) || e.sp || adjT || fixSi > -1 || e.rpAsk || e.rpFree ? `<div class="today-ex-details">${e.rpFree ? rpInfo(e) : ''}${first ? firstTxt(e) : ''}${e.hint ? `<p class="wu">${e.hint}</p>` : ''}
+      ${e.hint || first || amIdx > -1 || (canNext && S.history.filter(x => !x.free && !x.skipped).length < 3) || e.sp || adjT || fixSi > -1 || e.rpAsk || e.rpFree ? `<div class="today-ex-details">${e.rpFree ? rpInfo(e) : ''}${first ? firstTxt(e) : ''}${e.hint ? `<p class="wu">${e.hint}</p>` : ''}${now && !g ? prgMiss(p, S.active, s, e) : ''}
       ${e.rpFree ? rpFix(e, ei) + (g ? '' : rpCal(e, ei)) : ''}
       ${amIdx > -1 ? `<div class="amrap"><span>Siste sett, så mange du klarer</span>
         <button class="step" data-a="am:${ei}:${amIdx}:-1" aria-label="Én rep mindre">−</button>
@@ -8135,7 +8199,7 @@ function vDetail(p){
     <header class="head"><p class="eyebrow">${p.origin}</p><h1>${p.name}</h1>
       <div class="meta" style="margin-top:8px"><span class="pill">${p.level}</span><span class="pill">${p.perWeek} økter/uke</span></div></header>
     <p>${p.summary}</p>
-    <details class="about"><summary>Slik øker vekten</summary><div class="about-in"><p class="small">${p.rule}</p></div></details>
+    ${p.prg ? `<h2 class="sec">Slik øker du</h2><div class="box">${vPrgAll(p, isActive ? S.active : null)}</div>` : `<details class="about"><summary>Slik øker vekten</summary><div class="about-in"><p class="small">${p.rule}</p></div></details>`}
     ${p.prog === 'athx' ? axSetup(other, isActive) : `${p.prog === 'user' ? vUserStart(p) : p.prog === 'rp' ? vRpStart(p) : p.prog === 'bro' ? vBroStart() : p.prog === 'hb' ? vHbStart(p) : p.prog === 'hh' ? vHhStart(p) : p.prog === 'hybrid' ? vHybridStart(p) : vStart(p)}${['mmc','emc','cir'].includes(p.prog) ? mmcSecInputs(p) : ''}
     <p class="muted small">${p.find ? 'Forslaget kommer fra sist du tok øvelsen, uansett hvor mange reps du tok. For benkpress regnes det ut fra anslått 1RM. Endre det som ikke stemmer.' : p.prog === 'user' ? 'Forslaget er den tyngste vekta du brukte sist i øvelsen, ellers tom stang. Endre det som ikke stemmer.' : p.orm ? (startMode(p) !== 'bar' && p.ormNote) || 'Start lett. Teknikken skal sitte før vekten blir tung.' : p.prog === '531' ? 'Appen regner ut treningsmaks som 90 % av dette.' : p.prog === 'jugg' ? 'Appen regner ut arbeidsmaks som 90 % av dette.' : p.prog === 'sp12' ? 'Startvektene regnes ut fra dette. Etter hvert styrer RPE-en din vektene.' : p.prog === 'cube' ? 'Alle vekter regnes ut som prosent av dette.' : p.prog === 'burg' ? 'Alle vekter regnes ut som prosent av dette. Trekk og shrugs ligger over 100 %, det er meningen.' : p.prog === 'burghq' ? 'Prosentene regnes fra disse fire 1RM-ene. Andre øvelser starter på sist brukte vekt og kan justeres i økta.' : ['rp','bro','hb','hh','hybrid'].includes(p.prog) ? '' :['mmc','emc','cir','cbe'].includes(p.prog) ? 'Treningsmaksen starter på 90 % av dette, og RPE-en din flytter den etter hver uke. Bruk dagsaktuelle maksløft.' : 'Start lett. Teknikken skal sitte før vekten blir tung.'}
       ${slotsOf(p).length ? ' Vil du bytte et løft, gjør du det under Program → Oppsett når programmet er aktivt.' : ''}</p>`}
@@ -8446,7 +8510,8 @@ function vPlanTab(){
     </div>
     ${ui.confirm === 'quit' ? `<div class="box skipbox"><p><b>Avslutte ${esc(p.name)}?</b></p><p class="small">Treningsloggen blir liggende.</p><div class="row"><button class="btn danger sm" data-a="quit">Ja, avslutt</button><button class="btn ghost sm" data-a="cancel">Behold programmet</button></div></div>` : '<button class="btn danger" data-a="confirm:quit">Avslutt program</button>'}</section>`;
   return h + `<section class="program-plan" id="program-content">${vActiveCard()}
-    ${PLAN_NOTE[p.prog] || !totalOf(p, S.active) ? `<details class="about"><summary>Slik regnes vektene</summary><p class="muted small about-in">${PLAN_NOTE[p.prog] || ''}${totalOf(p, S.active) ? '' : ' Programmet har ingen fast slutt, så planen viser 12 uker.'}</p></details>` : ''}
+    ${p.prg ? `<details class="about"><summary>Slik øker du i hver øvelse</summary><div class="about-in"><div class="box">${vPrgAll(p, S.active)}</div><p class="muted small">Programmet har ingen fast slutt, så planen viser 12 uker.</p></div></details>` : ''}
+    ${!p.prg && (PLAN_NOTE[p.prog] || !totalOf(p, S.active)) ? `<details class="about"><summary>Slik regnes vektene</summary><p class="muted small about-in">${PLAN_NOTE[p.prog] || ''}${totalOf(p, S.active) ? '' : ' Programmet har ingen fast slutt, så planen viser 12 uker.'}</p></details>` : ''}
     ${planWeeks({id:p.id, active:true}, p, S.active, !ui.planAll)}</section>`;
 }
 

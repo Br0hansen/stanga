@@ -144,3 +144,39 @@ test('Booty Builder is in the library and moves from 10 reps to more weight', ()
   take(f, 'Math.max(x.t,10)');
   assert.deepEqual(f.state("(({w,r})=>[w,r])(S.active.lifts['l_stanga_booty_builder.d6-10'])"), [102.5, 6]);
 });
+
+test('the progression shown in the session is what the app does next time', () => {
+  const cases = [
+    [0, 'bench.l5', {w:95,fails:0}, [5,5,5,5,5], '97,5 kg × 5'],
+    [0, 'bench.l5', {w:95,fails:0}, [5,5,5,5,4], 'samme vekt og mål'],
+    [0, 'bench.l5', {w:100,fails:2}, [5,5,5,4,4], 'ned til 95 kg'],
+    [1, 'incline.d6-10', {w:70,r:8,fails:0}, [9,9,8,8], '9 reps på 70 kg'],
+    [1, 'incline.d6-10', {w:70,r:6,fails:0}, [8,8,8,8], '9 reps på 70 kg'],
+    [1, 'incline.d6-10', {w:70,r:10,fails:0}, [10,10,10,10], '72,5 kg × 6'],
+    [1, 'incline.d6-10', {w:70,r:8,fails:0}, [8,8,8,7], 'samme vekt og mål']];
+  for (const [idx, key, st, reps, txt] of cases) {
+    const f = fixture('benkbad');
+    f.run(`S.active.idx=${idx};S.active.lifts={'${key}':${JSON.stringify(st)}};S.draft=buildSession(prog('benkbad'),S.active);S.draft.ex[0].sets.forEach((x,i)=>x.d=${JSON.stringify(reps)}[i])`);
+    const before = f.run('JSON.stringify(S.active.lifts)');
+    assert.equal(f.run("prgDone(prog('benkbad'),S.active,S.draft,S.draft.ex[0])"), txt);
+    assert.equal(f.run('JSON.stringify(S.active.lifts)'), before, 'showing it changes nothing');
+    f.run("progress(prog('benkbad'),S.active,S.draft);S.draft=buildSession(prog('benkbad'),S.active)");
+    const e = f.state('S.draft.ex[0].sets[0]'), kg = String(e.w).replace('.', ',') + ' kg';
+    if (/×/.test(txt)) assert.equal(kg + ' × ' + e.t, txt);
+    else if (/reps/.test(txt)) assert.equal(e.t + ' reps på ' + kg, txt);
+    else if (/^ned/.test(txt)) assert.equal('ned til ' + kg, txt);
+    else assert.deepEqual([e.w, e.t], [st.w, st.r || 5]);
+  }
+});
+
+test('the stairs are in the session and on the program page, and only in this program', () => {
+  const f = fixture('benkbad');
+  f.run("S.active.idx=1;S.active.lifts={'incline.d6-10':{w:70,r:8,fails:0}};S.draft=buildSession(prog('benkbad'),S.active);S.draft.go=Date.now()"); f.warm();
+  const html = f.run('vToday()');
+  assert.match(html, /aria-current="step">8</);
+  assert.match(html, /Alle sett på 8: neste gang<.span><b>9 reps på 70 kg/);
+  assert.match(html, /Det svakeste settet teller/);
+  assert.match(f.run("vDetail(prog('benkbad'))"), /Booty Builder<small>4 × 6–10/);
+  const o = fixture(); o.warm();
+  assert.doesNotMatch(o.run('vToday()'), /class="prg"/);
+});
